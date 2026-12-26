@@ -114,7 +114,7 @@ export function MomsLunchSheet({ open, onClose, store }: MomsLunchSheetProps) {
 
     const logged = store.logMeal({
       slot: 'lunch',
-      title: `Almoço da mãe: ${selectedOption.label}${titleSuffix}`,
+      title: `Almoço: ${selectedOption.label}${titleSuffix}`,
       proteinGrams: macros.proteinGrams,
       calories: macros.calories,
       carbsGrams: macros.carbsGrams,
@@ -133,7 +133,7 @@ export function MomsLunchSheet({ open, onClose, store }: MomsLunchSheetProps) {
     }
 
     showToast({
-      message: 'Almoço da mãe registrado · segue o dia leve',
+      message: 'Almoço registrado · segue o dia leve',
       tone: 'success',
       actionLabel: 'Desfazer',
       onAction: () => {
@@ -158,7 +158,7 @@ export function MomsLunchSheet({ open, onClose, store }: MomsLunchSheetProps) {
             id="moms-lunch-title"
             className="text-[17px] font-bold tracking-[-0.02em] text-[var(--text)] leading-tight"
           >
-            Almoço da Mãe
+            Almoço
           </h3>
           <p className="text-[12px] text-[var(--muted)] truncate">
             Arroz, feijão, salada + proteína do dia

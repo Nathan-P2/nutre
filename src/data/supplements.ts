@@ -34,7 +34,7 @@ export const DEFAULT_SUPPLEMENTS: SupplementItem[] = [
     name: 'Vitamina D3',
     dose: '2000 UI (1 cápsula)',
     scheduledTime: '14:00',
-    slotLabel: 'Almoço da mãe',
+    slotLabel: 'Almoço',
     reason:
       'Lipossolúvel — tomar junto com a gordura natural do almoço (carnes, azeite ou ovos) aumenta muito a absorção pelo organismo!',
     stockRemaining: 60,
@@ -48,7 +48,7 @@ export const DEFAULT_SUPPLEMENTS: SupplementItem[] = [
     name: 'Ômega 3 (EPA/DHA)',
     dose: '2 cápsulas',
     scheduledTime: '14:00',
-    slotLabel: 'Almoço da mãe',
+    slotLabel: 'Almoço',
     reason:
       'Tomar junto com o almoço melhora a absorção dos ácidos graxos e evita o desconforto gástrico e o gosto residual de peixe.',
     stockRemaining: 60,
@@ -64,7 +64,7 @@ export const DEFAULT_SUPPLEMENTS: SupplementItem[] = [
     scheduledTime: '17:00',
     slotLabel: 'Lanche da tarde',
     reason:
-      'Garante +24g de proteína prática sem precisar cozinhar entre o almoço da mãe e o jantar. Use os Upgrades de Whey quando enjoar do shake puro!',
+      'Garante +24g de proteína prática sem precisar cozinhar entre o almoço e o jantar. Use os Upgrades de Whey quando enjoar do shake puro!',
     proteinBonusGrams: 24,
     caloriesBonus: 120,
     stockRemaining: 30,

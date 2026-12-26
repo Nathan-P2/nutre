@@ -340,7 +340,7 @@ export function RoutineTimeline({
                 )}
               </div>
 
-              {/* 4. Almoço da Mãe */}
+              {/* 4. Almoço */}
               <div className="nutre-inset-row nutre-inset-row-icon px-3.5 py-2.5 flex items-center gap-3">
                 {renderStatusIcon(
                   'lunch',
@@ -357,7 +357,7 @@ export function RoutineTimeline({
                         isLunchDone ? 'text-[var(--muted)]' : 'text-[var(--text)]'
                       }`}
                     >
-                      Almoço da Mãe
+                      Almoço
                     </span>
                   </div>
                 </div>
@@ -369,7 +369,7 @@ export function RoutineTimeline({
                   <button
                     type="button"
                     onClick={onOpenMomsLunch}
-                    aria-label="Registrar Almoço da Mãe"
+                    aria-label="Registrar Almoço"
                     className="nutre-press min-h-[40px] px-3 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] text-[12px] font-bold shrink-0"
                   >
                     Registrar

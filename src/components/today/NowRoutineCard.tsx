@@ -393,7 +393,7 @@ export function NowRoutineCard({
               <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
                 {lunchMeals.length > 0
                   ? lunchMeals[lunchMeals.length - 1].title
-                  : 'Almoço da Mãe'}
+                  : 'Almoço'}
               </h2>
               <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 truncate">
                 {lunchMeals.length > 0 ? (
@@ -419,7 +419,7 @@ export function NowRoutineCard({
                   <UtensilsCrossed className="w-4 h-4" />
                   {lunchMeals.length > 0
                     ? 'Registrar outro prato'
-                    : 'Registrar Almoço da Mãe'}
+                    : 'Registrar Almoço'}
                 </button>
               </div>
             </>

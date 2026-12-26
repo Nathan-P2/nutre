@@ -54,7 +54,7 @@ const ROUTINE_SLOTS = [
   { key: 'breakfastTime', label: 'Café da manhã' },
   { key: 'workoutStart', label: 'Academia (início)' },
   { key: 'workoutEnd', label: 'Academia (fim)' },
-  { key: 'lunchTime', label: 'Almoço da mãe' },
+  { key: 'lunchTime', label: 'Almoço' },
   { key: 'afternoonTime', label: 'Whey / Tarde' },
   { key: 'dinnerTime', label: 'Jantar' },
 ] as const;

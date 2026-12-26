@@ -193,16 +193,49 @@ function hydrateState(raw: unknown): PersistedState {
     ...(obj.profile && typeof obj.profile === 'object' ? obj.profile : {}),
   };
 
-  const logsByDate: Record<string, DailyLog> =
-    obj.logsByDate && typeof obj.logsByDate === 'object' ? { ...obj.logsByDate } : {};
+  const legacyLunchLabelRe = /^almo\u00e7o da m\u00e3e$/i;
+  const legacyLunchPhraseRe = /almo\u00e7o da m\u00e3e/gi;
+  const legacyLunchTitlePrefixRe = /^almo\u00e7o da m\u00e3e:/i;
+
+  const logsByDate: Record<string, DailyLog> = {};
+  if (obj.logsByDate && typeof obj.logsByDate === 'object') {
+    for (const [dateKey, log] of Object.entries(obj.logsByDate)) {
+      if (!log || typeof log !== 'object') continue;
+      const meals = Array.isArray(log.meals)
+        ? log.meals.map((meal) =>
+            typeof meal?.title === 'string' && legacyLunchTitlePrefixRe.test(meal.title)
+              ? { ...meal, title: meal.title.replace(legacyLunchTitlePrefixRe, 'Almoço:') }
+              : meal
+          )
+        : [];
+      logsByDate[dateKey] = { ...log, meals };
+    }
+  }
   if (!logsByDate[todayKey]) {
     logsByDate[todayKey] = createEmptyDailyLog(todayKey, true);
   }
 
-  const supplements: SupplementItem[] =
+  const rawSupplements: SupplementItem[] =
     Array.isArray(obj.supplements) && obj.supplements.length > 0
       ? obj.supplements
       : DEFAULT_SUPPLEMENTS.map((item) => ({ ...item }));
+
+  const supplements: SupplementItem[] = rawSupplements.map((sup) => {
+    const nextSlotLabel =
+      typeof sup.slotLabel === 'string' && legacyLunchLabelRe.test(sup.slotLabel.trim())
+        ? 'Almoço'
+        : sup.slotLabel;
+    const nextReason =
+      typeof sup.reason === 'string'
+        ? sup.reason.replace(legacyLunchPhraseRe, 'almoço')
+        : sup.reason;
+    if (nextSlotLabel === sup.slotLabel && nextReason === sup.reason) return sup;
+    return {
+      ...sup,
+      slotLabel: nextSlotLabel,
+      reason: nextReason,
+    };
+  });
 
   const shoppingList: ShoppingItem[] = Array.isArray(obj.shoppingList)
     ? obj.shoppingList

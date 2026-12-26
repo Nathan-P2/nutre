@@ -42,7 +42,7 @@ const COLOR_SWATCHES = [
 
 const SLOT_PRESETS = [
   'Café da manhã',
-  'Almoço da mãe',
+  'Almoço',
   'Lanche da tarde',
   'Jantar',
   'Antes de dormir',
@@ -949,7 +949,7 @@ export function SupplementsView({ store }: SupplementsViewProps) {
               type="text"
               value={form.slotLabel}
               onChange={(e) => setForm({ ...form, slotLabel: e.target.value })}
-              placeholder="Ex: Almoço da mãe"
+              placeholder="Ex: Almoço"
               className="w-full h-11 rounded-[14px] bg-[var(--surface-2)] px-3.5 text-[16px] text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
             />
           </div>

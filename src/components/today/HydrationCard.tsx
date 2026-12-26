@@ -32,7 +32,7 @@ const QUICK_WATER_BUTTONS = [
   { amountMl: 250, label: 'Copo', shortLabel: '+250' },
   { amountMl: 350, label: 'Garrafa', shortLabel: '+350' },
   { amountMl: 500, label: 'Squeeze', shortLabel: '+500' },
-  { amountMl: 750, label: 'Treino', shortLabel: '+750' },
+  { amountMl: 700, label: 'Treino', shortLabel: '+700' },
 ] as const;
 
 export function HydrationCard({ store, now }: HydrationCardProps) {

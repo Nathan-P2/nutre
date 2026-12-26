@@ -324,7 +324,7 @@ export function getContextualProteinTip(params: {
     if (!hasLunch) {
       return {
         title: 'Hora de abastecer o pós-treino',
-        message: `Faltam ${remaining}g — registre o almoço da mãe em 1 toque.`,
+        message: `Faltam ${remaining}g — registre o almoço em 1 toque.`,
         tone: 'amber',
       };
     }
