@@ -19,10 +19,65 @@ export function getCurrentMinutes(now: Date = new Date()): number {
   return now.getHours() * 60 + now.getMinutes();
 }
 
-export function getGreeting(now: Date = new Date()): string {
-  const hour = now.getHours();
-  if (hour >= 5 && hour < 12) return 'Bom dia';
-  if (hour >= 12 && hour < 18) return 'Boa tarde';
+export interface RoutineBoundaries {
+  morningStartMin: number;
+  breakfastMin: number;
+  workoutStartMin: number;
+  workoutEndMin: number;
+  lunchMin: number;
+  afternoonMin: number;
+  dinnerMin: number;
+  dinnerSwitchMin: number;
+}
+
+/**
+ * Computes aligned routine transition boundaries from the user's profile so
+ * greeting (Bom dia / Boa tarde / Boa noite) and active routine block never contradict.
+ */
+export function getRoutineBoundaries(profile: UserProfile): RoutineBoundaries {
+  const wakeMin = parseTimeToMinutes(profile.wakeTime);
+  const breakfastMin = parseTimeToMinutes(profile.breakfastTime);
+  const workoutStartMin = parseTimeToMinutes(profile.workoutStart);
+  const workoutEndMin = parseTimeToMinutes(profile.workoutEnd);
+  const lunchMin = parseTimeToMinutes(profile.lunchTime);
+  const afternoonMin = parseTimeToMinutes(profile.afternoonTime);
+  const dinnerMin = parseTimeToMinutes(profile.dinnerTime);
+
+  const morningStartMin = Math.min(5 * 60, Math.max(3 * 60, wakeMin - 30));
+  // Default profile (17:00 afternoon, 20:30 dinner) switches cleanly at 18:00,
+  // matching "Boa noite" with zero mismatch at 18:04.
+  const preferredEveningMin = Math.min(18 * 60, dinnerMin - 60);
+  const dinnerSwitchMin = Math.min(
+    dinnerMin - 30,
+    Math.max(afternoonMin + 45, preferredEveningMin),
+  );
+
+  return {
+    morningStartMin,
+    breakfastMin,
+    workoutStartMin,
+    workoutEndMin,
+    lunchMin,
+    afternoonMin,
+    dinnerMin,
+    dinnerSwitchMin,
+  };
+}
+
+export function getGreeting(
+  now: Date = new Date(),
+  profile?: UserProfile,
+): string {
+  const nowMinutes = getCurrentMinutes(now);
+  const morningStart = profile
+    ? getRoutineBoundaries(profile).morningStartMin
+    : 5 * 60;
+  const eveningStart = profile
+    ? Math.max(18 * 60, getRoutineBoundaries(profile).dinnerSwitchMin)
+    : 18 * 60;
+
+  if (nowMinutes >= morningStart && nowMinutes < 12 * 60) return 'Bom dia';
+  if (nowMinutes >= 12 * 60 && nowMinutes < eveningStart) return 'Boa tarde';
   return 'Boa noite';
 }
 
@@ -42,6 +97,12 @@ export function formatDateKeyLabelPtBr(dateKey: string): string {
   const [y, m, d] = dateKey.split('-').map(Number);
   const date = new Date(y, (m || 1) - 1, d || 1);
   return formatShortDatePtBr(date);
+}
+
+export function formatDateKeyShortDdMm(dateKey: string): string {
+  const [, m, d] = dateKey.split('-');
+  if (!m || !d) return dateKey;
+  return `${d.padStart(2, '0')}/${m.padStart(2, '0')}`;
 }
 
 export function parseDateKeyParts(dateKey: string): {
@@ -84,14 +145,29 @@ export function formatTimeFromIso(iso: string): string {
 }
 
 export function getShortSupplementName(id: string, name: string): string {
-  if (id === 'creatina') return 'Creatina';
-  if (id === 'vitamina-c') return 'Vit C';
-  if (id === 'vitamina-d') return 'Vit D3';
-  if (id === 'omega-3') return 'Ômega 3';
-  if (id === 'whey') return 'Whey';
+  const norm = `${id} ${name}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  if (norm.includes('creatina')) return 'Creatina';
+  if (norm.includes('vitamina-c') || norm.includes('vitamina c')) return 'Vit C';
+  if (norm.includes('vitamina-d') || norm.includes('vitamina d') || norm.includes('d3')) {
+    return 'Vit D3';
+  }
+  if (norm.includes('omega')) return 'Ômega 3';
+  if (norm.includes('whey')) return 'Whey';
+  if (norm.includes('multivit') || norm.includes('polivit')) return 'Multi';
   const trimmed = name.trim();
   if (trimmed.length <= 12) return trimmed;
   return trimmed.split(/\s+/).slice(0, 2).join(' ');
+}
+
+export function isRecipeWheyBased(recipe: Recipe | null): boolean {
+  if (!recipe) return false;
+  return (
+    recipe.proteinSource === 'whey' ||
+    recipe.ingredients.some((ing) => ing.id === 'whey-protein')
+  );
 }
 
 export function isDateStillActive(
@@ -184,18 +260,21 @@ export function getActiveRoutineBlock(
   profile: UserProfile,
   nowMinutes: number,
 ): RoutineBlockId {
-  const breakfastMin = parseTimeToMinutes(profile.breakfastTime);
-  const workoutStartMin = parseTimeToMinutes(profile.workoutStart);
-  const workoutEndMin = parseTimeToMinutes(profile.workoutEnd);
-  const lunchMin = parseTimeToMinutes(profile.lunchTime);
-  const afternoonMin = parseTimeToMinutes(profile.afternoonTime);
-  const dinnerMin = parseTimeToMinutes(profile.dinnerTime);
+  const {
+    morningStartMin,
+    breakfastMin,
+    workoutStartMin,
+    workoutEndMin,
+    afternoonMin,
+    dinnerSwitchMin,
+  } = getRoutineBoundaries(profile);
 
+  if (nowMinutes < morningStartMin) return 'dinner';
   if (nowMinutes < breakfastMin - 10) return 'wake';
   if (nowMinutes < workoutStartMin - 15) return 'breakfast';
   if (nowMinutes <= workoutEndMin + 15) return 'workout';
   if (nowMinutes < afternoonMin - 30) return 'lunch';
-  if (nowMinutes < dinnerMin - 60) return 'afternoon';
+  if (nowMinutes < dinnerSwitchMin) return 'afternoon';
   return 'dinner';
 }
 
@@ -220,69 +299,68 @@ export function getContextualProteinTip(params: {
 
   if (remaining === 0) {
     return {
-      title: 'Meta proteica batida',
-      message:
-        'Consistência excelente rumo aos 83 kg! Agora mantenha a hidratação fechada.',
+      title: 'Meta proteica fechada',
+      message: 'Ótima constância hoje — agora é só manter a hidratação leve.',
       tone: 'emerald',
     };
   }
 
-  if (hour < 12) {
+  if (hour >= 5 && hour < 12) {
     if (!hasBreakfast && proteinConsumed < 20) {
       return {
         title: 'Manhã sem fome? Vai no leve',
-        message: `Faltam ${remaining}g hoje — uma vitamina ou iced coffee proteico às 10h já garante ~35g sem pesar.`,
+        message: `Faltam ${remaining}g hoje — um café líquido já garante ~35g sem pesar.`,
         tone: 'sky',
       };
     }
     return {
       title: 'Bom começo de dia',
-      message: `Você já garantiu ${Math.round(proteinConsumed)}g. Hidrate bem antes do treino das 11h30!`,
+      message: `Você já somou ${Math.round(proteinConsumed)}g. Capriche na água antes do treino.`,
       tone: 'emerald',
     };
   }
 
-  if (hour < 16) {
+  if (hour >= 12 && hour < 16) {
     if (!hasLunch) {
       return {
         title: 'Hora de abastecer o pós-treino',
-        message: `Faltam ${remaining}g de proteína — registre o almoço da mãe em 1 toque e tome Vit D + Ômega 3.`,
+        message: `Faltam ${remaining}g — registre o almoço da mãe em 1 toque.`,
         tone: 'amber',
       };
     }
     return {
       title: 'Ritmo sólido pós-almoço',
-      message: `Faltam ${remaining}g — o Whey da tarde + um jantar "cara de lanche" fecham a conta fácil.`,
+      message: `Faltam ${remaining}g — o Whey da tarde e um jantar prático fecham fácil.`,
       tone: 'emerald',
     };
   }
 
-  if (hour < 19) {
+  if (hour >= 16 && hour < 18) {
     if (!wheyTaken && remaining > 30) {
       return {
         title: 'Janela do Whey da tarde',
-        message: `Faltam ${remaining}g de proteína hoje — um Whey turbinado agora deixa o jantar super leve.`,
+        message: `Faltam ${remaining}g — um Whey ou upgrade agora deixa a noite tranquila.`,
         tone: 'sky',
       };
     }
     return {
       title: 'Reta final para o jantar',
-      message: `Faltam ${remaining}g de proteína — um jantar "cara de lanche" já fecha sua meta sem iFood!`,
+      message: `Faltam ${remaining}g — um jantar cara de lanche já fecha sua meta.`,
       tone: 'amber',
     };
   }
 
   if (remaining <= 32) {
     return {
-      title: 'Falta bem pouco!',
-      message: `Só ${remaining}g de proteína para fechar o dia — um lanche SOS de 5 min resolve agora.`,
+      title: 'Falta bem pouco',
+      message: `Só ${remaining}g para fechar — um lanche rápido de 5 min resolve agora.`,
       tone: 'emerald',
     };
   }
 
   return {
-    title: 'Jantar anti-lanche decide o dia',
-    message: `Faltam ${remaining}g de proteína hoje — um jantar "cara de lanche" já fecha sua meta!`,
+    title: 'Jantar prático fecha o dia',
+    message: `Faltam ${remaining}g hoje — escolha uma receita cara de lanche ou lanche rápido.`,
     tone: 'amber',
   };
 }

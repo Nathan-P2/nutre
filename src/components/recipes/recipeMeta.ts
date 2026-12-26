@@ -5,9 +5,11 @@ import type {
   Recipe,
   TextureVibe,
 } from '../../types';
+import { formatNumberPtBr, pluralizeUnitPtBr } from '../../utils/calculations';
 
 export type MomentTab =
   | 'all'
+  | 'week'
   | 'breakfast'
   | 'afternoon'
   | 'dinner'
@@ -21,6 +23,7 @@ export const MOMENT_TABS: Array<{
   emoji: string;
 }> = [
   { id: 'all', label: 'Todas', shortLabel: 'Todas', emoji: '✨' },
+  { id: 'week', label: 'Minha Semana', shortLabel: 'Semana', emoji: '📅' },
   { id: 'breakfast', label: 'Café Sem Fome', shortLabel: 'Café Sem Fome', emoji: '☀️' },
   { id: 'afternoon', label: 'Upgrades Whey', shortLabel: 'Upgrades Whey', emoji: '⚡' },
   { id: 'dinner', label: 'Jantar Lanche', shortLabel: 'Jantar Lanche', emoji: '🍔' },
@@ -133,6 +136,14 @@ export function formatSnoozeRemaining(
   return `${days} dias`;
 }
 
+export function formatSnoozeCompact(
+  untilDate: string | undefined,
+  todayKey: string,
+): string {
+  const days = getSnoozeDaysRemaining(untilDate, todayKey);
+  return days <= 1 ? '1d' : `${days}d`;
+}
+
 export function isRecipeSnoozed(
   recipe: Recipe,
   snoozedRecipeIds: Record<string, string>,
@@ -159,8 +170,10 @@ export function recipeMatchesMoment(
   recipe: Recipe,
   tab: MomentTab,
   favoriteRecipeIds: string[],
+  weeklyPlanRecipeIds: string[] = [],
 ): boolean {
   if (tab === 'all') return true;
+  if (tab === 'week') return weeklyPlanRecipeIds.includes(recipe.id);
   if (tab === 'favorites') return favoriteRecipeIds.includes(recipe.id);
   if (tab === 'sos') {
     return (
@@ -201,13 +214,11 @@ export function recipeMatchesSearch(recipe: Recipe, rawQuery: string): boolean {
 }
 
 export function formatIngredientQuantity(quantity: number, unit: string): string {
-  const formattedNumber = Number.isInteger(quantity)
-    ? String(quantity)
-    : quantity.toFixed(1).replace('.', ',');
-
-  if (!unit) return formattedNumber;
-  if (unit === 'g' || unit === 'ml') {
-    return `${formattedNumber}${unit}`;
+  const formattedNumber = formatNumberPtBr(quantity);
+  const trimmed = unit.trim();
+  if (!trimmed) return formattedNumber;
+  if (trimmed === 'g' || trimmed === 'ml') {
+    return `${formattedNumber}${trimmed}`;
   }
-  return `${formattedNumber} ${unit}`;
+  return `${formattedNumber} ${pluralizeUnitPtBr(quantity, trimmed)}`;
 }

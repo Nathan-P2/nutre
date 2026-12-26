@@ -1,5 +1,6 @@
-import { Check, ChevronDown, Flame, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, Flame, Plus, Sparkles } from 'lucide-react';
 import type { NutreStore } from '../../store/useNutreStore';
+import { AnimatedNumber, Collapsible } from '../ui';
 import { getContextualProteinTip } from './todayHelpers';
 
 interface MacroRingsCardProps {
@@ -9,8 +10,10 @@ interface MacroRingsCardProps {
 }
 
 interface MacroDetailDrawerProps {
+  open: boolean;
   store: NutreStore;
   nowMinutes: number;
+  onOpenQuickMeal?: () => void;
 }
 
 const GRAVL_PROTEIN_FLOOR = 124;
@@ -27,68 +30,45 @@ export function MacroRingsCard({
   const proteinTarget = Math.max(1, Math.round(proteinTargetGrams));
   const proteinRemaining = Math.max(0, proteinTarget - proteinConsumed);
   const proteinRatio = Math.min(1, proteinConsumed / proteinTarget);
-  const hitGravlFloor = proteinConsumed >= GRAVL_PROTEIN_FLOOR;
   const hitProteinGoal = proteinConsumed >= proteinTarget;
 
   const caloriesTarget = Math.max(1, Math.round(profile.caloriesTarget));
   const caloriesDone = Math.round(caloriesConsumed);
   const caloriesRatio = Math.min(1, caloriesDone / caloriesTarget);
+  const caloriesScaleX = caloriesDone > 0 ? Math.max(0.04, caloriesRatio) : 0;
 
-  // Compact SVG Ring geometry (98x98 for 2-col Bento Hero)
-  const size = 98;
+  // Roomy, crisp SVG Ring geometry inside 2-col Bento tile
+  const size = 108;
   const strokeWidth = 8.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - proteinRatio);
-
-  // Subtle marker dot for Gravl 124g floor
-  const gravlFraction = Math.min(0.97, GRAVL_PROTEIN_FLOOR / proteinTarget);
-  const gravlAngleRad = (gravlFraction * 360 - 90) * (Math.PI / 180);
-  const gravlX = size / 2 + radius * Math.cos(gravlAngleRad);
-  const gravlY = size / 2 + radius * Math.sin(gravlAngleRad);
 
   return (
     <button
       type="button"
       onClick={onToggleExpand}
       aria-expanded={isExpanded}
-      aria-label="Proteína e Energia — toque para ver detalhes de macros e dica do dia"
-      className="nutre-card nutre-press w-full text-left p-3.5 flex flex-col justify-between min-h-[222px]"
+      aria-label={`Proteína: ${proteinConsumed}g de ${proteinTarget}g. Toque para ver macros detalhados`}
+      className="nutre-card nutre-press w-full text-left p-3.5 flex flex-col justify-between min-h-[228px]"
     >
-      {/* Top Row: Eyebrow + Gravl Floor / Ratio Pill */}
-      <div className="flex items-center justify-between gap-1 w-full">
+      {/* Top Row: Eyebrow + Unmistakable Macros Disclosure Cue */}
+      <div className="flex items-center justify-between gap-1.5 w-full min-h-[34px]">
         <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--accent)]">
           Proteína
         </span>
 
-        <span
-          className={`inline-flex items-center gap-0.5 text-[10.5px] font-semibold font-rounded ${
-            hitGravlFloor ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
-          }`}
-        >
-          {hitGravlFloor ? (
-            <>
-              <Check className="w-3 h-3 stroke-[2.6]" />
-              {GRAVL_PROTEIN_FLOOR}g
-            </>
-          ) : (
-            <>
-              {profile.proteinGramsPerKg.toLocaleString('pt-BR', {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              })}
-              g/kg
-            </>
-          )}
+        <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded-full bg-[var(--surface-2)] text-[11px] font-semibold text-[var(--text-secondary)]">
+          <span>Macros</span>
           <ChevronDown
-            className={`w-3 h-3 ml-0.5 text-[var(--muted)] transition-transform duration-200 ${
+            className={`w-3.5 h-3.5 text-[var(--muted)] transition-transform duration-200 ${
               isExpanded ? 'rotate-180' : ''
             }`}
           />
         </span>
       </div>
 
-      {/* Center: Animated Emerald SVG Ring */}
+      {/* Center: Clean Animated Emerald SVG Ring */}
       <div className="my-1.5 flex items-center justify-center w-full">
         <div className="relative" style={{ width: size, height: size }}>
           <svg
@@ -133,75 +113,60 @@ export function MacroRingsCard({
               strokeDashoffset={dashOffset}
               transform={`rotate(-90 ${size / 2} ${size / 2})`}
               style={{
-                transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'stroke-dashoffset 520ms var(--ease-out-quint)',
               }}
             />
-
-            {proteinTarget > GRAVL_PROTEIN_FLOOR && (
-              <circle
-                cx={gravlX}
-                cy={gravlY}
-                r={2.8}
-                fill={hitGravlFloor ? '#FFFFFF' : 'var(--muted)'}
-                stroke={hitGravlFloor ? '#059669' : 'var(--surface)'}
-                strokeWidth={1.4}
-              />
-            )}
           </svg>
 
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-1">
-            <span className="font-rounded text-[23px] font-extrabold tracking-[-0.03em] leading-none text-[var(--text)]">
-              {proteinConsumed}g
-            </span>
-            <span className="font-rounded text-[10.5px] font-medium text-[var(--muted)] mt-0.5">
-              de {proteinTarget}g
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+            <AnimatedNumber
+              value={proteinConsumed}
+              format={(v) => `${Math.round(v)}g`}
+              className="font-rounded text-[24px] font-extrabold tracking-[-0.03em] leading-none text-[var(--text)]"
+            />
+            <span
+              className={`font-rounded text-[10.5px] font-semibold mt-1 leading-tight ${
+                hitProteinGoal ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+              }`}
+            >
+              {hitProteinGoal ? 'meta batida ✓' : `faltam ${proteinRemaining}g`}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Bottom: Remaining Budget + Calories Mini-Bar */}
-      <div className="w-full space-y-1.5">
-        <div className="flex items-baseline justify-between gap-1">
-          <span
-            className={`font-rounded text-[12px] font-bold leading-tight ${
-              hitProteinGoal ? 'text-[var(--accent)]' : 'text-[var(--text)]'
-            }`}
-          >
-            {hitProteinGoal ? 'Meta batida!' : `Faltam ${proteinRemaining}g`}
-          </span>
-          <span className="font-rounded text-[10px] text-[var(--muted)]">
-            piso {GRAVL_PROTEIN_FLOOR}g
-          </span>
+      {/* Bottom: GPU scaleX Calorie Progress Bar (Adherence-Neutral) */}
+      <div className="w-full space-y-1.5 pt-1">
+        <div className="h-[5px] w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
+          <div
+            className="h-full w-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500"
+            style={{
+              transform: `scaleX(${caloriesScaleX})`,
+              transformOrigin: 'left',
+              transition: 'transform 520ms var(--ease-out-quint)',
+            }}
+          />
         </div>
-
-        {/* Calories Micro Progress */}
-        <div>
-          <div className="h-[5px] w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500"
-              style={{
-                width: `${Math.max(caloriesDone > 0 ? 4 : 0, Math.min(100, caloriesRatio * 100))}%`,
-                transition: 'width 600ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-1 mt-1">
-            <span className="inline-flex items-center gap-0.5 font-rounded text-[10.5px] font-semibold text-[var(--text-secondary)]">
-              <Flame className="w-3 h-3 text-[var(--amber)] shrink-0" />
-              {caloriesDone.toLocaleString('pt-BR')}
-            </span>
-            <span className="font-rounded text-[10px] text-[var(--muted)]">
-              / {caloriesTarget.toLocaleString('pt-BR')} kcal
-            </span>
-          </div>
+        <div className="flex items-center justify-between gap-1">
+          <span className="inline-flex items-center gap-0.5 font-rounded nutre-tabular text-[11px] font-semibold text-[var(--text-secondary)]">
+            <Flame className="w-3 h-3 text-[var(--amber)] shrink-0" />
+            <AnimatedNumber value={caloriesDone} />
+          </span>
+          <span className="font-rounded nutre-tabular text-[10.5px] text-[var(--muted)]">
+            / {caloriesTarget.toLocaleString('pt-BR')} kcal
+          </span>
         </div>
       </div>
     </button>
   );
 }
 
-export function MacroDetailDrawer({ store, nowMinutes }: MacroDetailDrawerProps) {
+export function MacroDetailDrawer({
+  open,
+  store,
+  nowMinutes,
+  onOpenQuickMeal,
+}: MacroDetailDrawerProps) {
   const {
     profile,
     todayLog,
@@ -213,10 +178,10 @@ export function MacroDetailDrawer({ store, nowMinutes }: MacroDetailDrawerProps)
 
   const proteinConsumed = Math.round(proteinConsumedGrams);
   const proteinTarget = Math.max(1, Math.round(proteinTargetGrams));
-  const caloriesRemaining = Math.max(
-    0,
-    Math.round(profile.caloriesTarget - caloriesConsumed),
-  );
+  const hitGravlFloor = proteinConsumed >= GRAVL_PROTEIN_FLOOR;
+  const caloriesDiff = Math.round(profile.caloriesTarget - caloriesConsumed);
+  const isOverCalories = caloriesDiff < 0;
+
   const totalCarbs = Math.round(
     todayLog.meals.reduce((acc, m) => acc + (m.carbsGrams ?? 0), 0),
   );
@@ -250,50 +215,92 @@ export function MacroDetailDrawer({ store, nowMinutes }: MacroDetailDrawerProps)
         : 'var(--amber)';
 
   return (
-    <div className="nutre-card p-3.5 spring-pop space-y-3">
-      {/* Macro Breakdown Strip (Borderless Tonal) */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="nutre-card-tonal px-2.5 py-2 text-center">
-          <span className="block text-[10.5px] font-medium text-[var(--muted)]">
-            Carbo
-          </span>
-          <span className="font-rounded text-[15px] font-bold text-[var(--text)]">
-            {totalCarbs}g
-          </span>
-        </div>
-        <div className="nutre-card-tonal px-2.5 py-2 text-center">
-          <span className="block text-[10.5px] font-medium text-[var(--muted)]">
-            Gordura
-          </span>
-          <span className="font-rounded text-[15px] font-bold text-[var(--text)]">
-            {totalFat}g
-          </span>
-        </div>
-        <div className="nutre-card-tonal px-2.5 py-2 text-center">
-          <span className="block text-[10.5px] font-medium text-[var(--muted)]">
-            Restam
-          </span>
-          <span className="font-rounded text-[15px] font-bold text-[var(--amber)]">
-            {caloriesRemaining.toLocaleString('pt-BR')}
-          </span>
-        </div>
-      </div>
+    <Collapsible open={open} ariaLabel="Detalhes de macros e dica do dia">
+      <div className="pt-2">
+        <div className="nutre-card p-3.5 space-y-3">
+          {/* Detailed Protein Reference Header (disclosed cleanly here) */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-rounded nutre-tabular inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--surface-2)] text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                Meta {proteinTarget}g ·{' '}
+                {profile.proteinGramsPerKg.toLocaleString('pt-BR', {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                })}{' '}
+                g/kg
+              </span>
+              <span
+                className={`font-rounded nutre-tabular inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold ${
+                  hitGravlFloor
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'bg-[var(--surface-2)] text-[var(--muted)]'
+                }`}
+              >
+                {hitGravlFloor && <Check className="w-3 h-3 stroke-[2.8]" />}
+                Piso {GRAVL_PROTEIN_FLOOR}g
+              </span>
+            </div>
+          </div>
 
-      {/* Contextual Coaching Tip */}
-      <div className="flex items-start gap-2.5 pt-0.5">
-        <Sparkles
-          className="w-4 h-4 shrink-0 mt-0.5"
-          style={{ color: tipAccentColor }}
-        />
-        <div className="min-w-0">
-          <p className="text-[12.5px] font-semibold text-[var(--text)] leading-snug">
-            {tip.title}
-          </p>
-          <p className="text-[12px] text-[var(--text-secondary)] leading-snug mt-0.5">
-            {tip.message}
-          </p>
+          {/* Macro Breakdown Strip (Borderless Tonal, Adherence-Neutral) */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="nutre-card-tonal px-2.5 py-2 text-center">
+              <span className="block text-[10.5px] font-medium text-[var(--muted)]">
+                Carbo
+              </span>
+              <span className="font-rounded nutre-tabular text-[15px] font-bold text-[var(--text)]">
+                {totalCarbs}g
+              </span>
+            </div>
+            <div className="nutre-card-tonal px-2.5 py-2 text-center">
+              <span className="block text-[10.5px] font-medium text-[var(--muted)]">
+                Gordura
+              </span>
+              <span className="font-rounded nutre-tabular text-[15px] font-bold text-[var(--text)]">
+                {totalFat}g
+              </span>
+            </div>
+            <div className="nutre-card-tonal px-2.5 py-2 text-center">
+              <span className="block text-[10.5px] font-medium text-[var(--muted)]">
+                {isOverCalories ? 'Acima kcal' : 'Restam kcal'}
+              </span>
+              <span className="font-rounded nutre-tabular text-[15px] font-bold text-[var(--amber)]">
+                {isOverCalories
+                  ? `+${Math.abs(caloriesDiff).toLocaleString('pt-BR')}`
+                  : caloriesDiff.toLocaleString('pt-BR')}
+              </span>
+            </div>
+          </div>
+
+          {/* Contextual Coaching Tip */}
+          <div className="flex items-start gap-2.5 pt-0.5">
+            <Sparkles
+              className="w-4 h-4 shrink-0 mt-0.5"
+              style={{ color: tipAccentColor }}
+            />
+            <div className="min-w-0">
+              <p className="text-[12.5px] font-semibold text-[var(--text)] leading-snug">
+                {tip.title}
+              </p>
+              <p className="text-[12px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                {tip.message}
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Off-Plan Meal Entry */}
+          {onOpenQuickMeal && (
+            <button
+              type="button"
+              onClick={onOpenQuickMeal}
+              className="nutre-press w-full min-h-[42px] rounded-[14px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-semibold flex items-center justify-center gap-1.5"
+            >
+              <Plus className="w-4 h-4 text-[var(--accent)] stroke-[2.5]" />
+              Registro rápido (refeição fora do plano)
+            </button>
+          )}
         </div>
       </div>
-    </div>
+    </Collapsible>
   );
 }

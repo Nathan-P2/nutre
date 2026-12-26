@@ -288,8 +288,8 @@
   .nutre-glass-nav,
   .nutre-glass-bar {
     background-color: var(--surface-glass);
-    backdrop-filter: blur(24px) saturate(185%);
     -webkit-backdrop-filter: blur(24px) saturate(185%);
+    backdrop-filter: blur(24px) saturate(185%);
     border: 0.5px solid var(--border-strong);
     box-shadow: var(--shadow-glass);
     border-radius: 9999px;
@@ -298,8 +298,8 @@
   /* Floating Glass Sheet Chrome (ex.: barra/backdrop de sheet ativo) */
   .nutre-glass-sheet {
     background-color: var(--surface-glass-strong);
-    backdrop-filter: blur(20px) saturate(175%);
     -webkit-backdrop-filter: blur(20px) saturate(175%);
+    backdrop-filter: blur(20px) saturate(175%);
     border-top: 0.5px solid var(--specular);
     box-shadow: var(--shadow-sheet);
   }
@@ -307,8 +307,8 @@
   /* Floating Glass Toast (Sonner-style acima da Tab Bar) */
   .nutre-glass-toast {
     background-color: var(--surface-glass-toast);
-    backdrop-filter: blur(22px) saturate(185%);
     -webkit-backdrop-filter: blur(22px) saturate(185%);
+    backdrop-filter: blur(22px) saturate(185%);
     border: 0.5px solid var(--border-strong);
     box-shadow: var(--shadow-toast);
   }
@@ -316,8 +316,8 @@
   /* Floating Chrome Pill (apenas controles flutuantes fora de listas roláveis) */
   .nutre-glass-pill-floating {
     background-color: rgba(9, 11, 14, 0.58);
-    backdrop-filter: blur(14px) saturate(165%);
     -webkit-backdrop-filter: blur(14px) saturate(165%);
+    backdrop-filter: blur(14px) saturate(165%);
     border: 0.5px solid rgba(255, 255, 255, 0.22);
     color: #FFFFFF;
   }
@@ -539,8 +539,8 @@
   .nutre-glass-sheet,
   .nutre-glass-toast,
   .nutre-glass-pill-floating {
-    backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     background-color: var(--surface-glass-solid) !important;
   }
 

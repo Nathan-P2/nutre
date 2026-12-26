@@ -2,17 +2,21 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronRight,
   Droplets,
   Pill,
   RefreshCw,
   ShieldAlert,
   UtensilsCrossed,
 } from 'lucide-react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import type { MealSlot, Recipe } from '../../types';
 import type { NutreStore } from '../../store/useNutreStore';
+import { EASE, useNutreUI } from '../ui';
 import {
   EQUIPMENT_LABELS,
   getActiveRoutineBlock,
+  isRecipeWheyBased,
   type RoutineBlockId,
 } from './todayHelpers';
 
@@ -28,45 +32,38 @@ interface NowRoutineCardProps {
   dinnerRecipe: Recipe | null;
   dinnerOptionsCount: number;
   onCycleDinner: () => void;
-  onOpenRecipe: (recipeId: string) => void;
+  onOpenRecipe?: (recipeId: string) => void;
   onOpenMomsLunch: () => void;
   onOpenSosSnack: () => void;
-  onFeedback?: (msg: string) => void;
 }
 
 const BLOCK_ACCENT_META: Record<
   RoutineBlockId,
-  { glow: string; color: string; eyebrow: string }
+  { glow: string; color: string }
 > = {
   wake: {
-    glow: 'radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, transparent 70%)',
-    color: 'var(--water)',
-    eyebrow: 'ÁGUA INICIAL',
-  },
-  breakfast: {
     glow: 'radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, transparent 70%)',
     color: 'var(--water)',
-    eyebrow: 'CAFÉ SEM FOME',
+  },
+  breakfast: {
+    glow: 'radial-gradient(circle, rgba(56, 189, 248, 0.20) 0%, transparent 70%)',
+    color: 'var(--water)',
   },
   workout: {
-    glow: 'radial-gradient(circle, rgba(16, 212, 142, 0.22) 0%, transparent 70%)',
+    glow: 'radial-gradient(circle, rgba(16, 212, 142, 0.20) 0%, transparent 70%)',
     color: 'var(--accent)',
-    eyebrow: 'ACADEMIA',
   },
   lunch: {
-    glow: 'radial-gradient(circle, rgba(251, 191, 36, 0.24) 0%, transparent 70%)',
+    glow: 'radial-gradient(circle, rgba(251, 191, 36, 0.22) 0%, transparent 70%)',
     color: 'var(--amber)',
-    eyebrow: 'ALMOÇO DA MÃE',
   },
   afternoon: {
-    glow: 'radial-gradient(circle, rgba(167, 139, 250, 0.24) 0%, transparent 70%)',
+    glow: 'radial-gradient(circle, rgba(167, 139, 250, 0.22) 0%, transparent 70%)',
     color: 'var(--violet)',
-    eyebrow: 'WHEY DA TARDE',
   },
   dinner: {
-    glow: 'radial-gradient(circle, rgba(251, 113, 133, 0.24) 0%, transparent 70%)',
+    glow: 'radial-gradient(circle, rgba(251, 113, 133, 0.20) 0%, transparent 70%)',
     color: 'var(--danger)',
-    eyebrow: 'JANTAR ANTI-LANCHE',
   },
 };
 
@@ -85,11 +82,20 @@ export function NowRoutineCard({
   onOpenRecipe,
   onOpenMomsLunch,
   onOpenSosSnack,
-  onFeedback,
 }: NowRoutineCardProps) {
+  const { openRecipe: openRecipeOverlay, showToast } = useNutreUI();
+  const prefersReducedMotion = useReducedMotion();
+
   const { profile, todayLog, supplements } = store;
   const activeBlock = getActiveRoutineBlock(profile, nowMinutes);
   const meta = BLOCK_ACCENT_META[activeBlock];
+
+  const handleOpenRecipe = (recipeId: string) => {
+    openRecipeOverlay(recipeId);
+    if (!openRecipeOverlay && onOpenRecipe) {
+      onOpenRecipe(recipeId);
+    }
+  };
 
   const hasInitialWater = store.waterConsumedMl >= 200;
   const breakfastMeals = todayLog.meals.filter((m) => m.slot === 'breakfast');
@@ -102,9 +108,12 @@ export function NowRoutineCard({
   const wheySupp = supplements.find(
     (s) => s.id === 'whey' || s.name.toLowerCase().includes('whey'),
   );
+  const wheyBonus = wheySupp?.proteinBonusGrams ?? 24;
   const isWheyTaken = wheySupp
     ? todayLog.takenSupplementIds.includes(wheySupp.id)
     : false;
+  const isWheyPlainOnly =
+    isWheyTaken && !store.wheyCoveredByMeal && afternoonMeals.length === 0;
 
   const untakenLunchSupps = supplements.filter(
     (s) =>
@@ -134,8 +143,8 @@ export function NowRoutineCard({
     dinner: profile.dinnerTime,
   };
 
-  const logRecipe = (recipe: Recipe, slotOverride?: MealSlot) => {
-    store.logMeal({
+  const logRecipe = (recipe: Recipe, slotOverride?: MealSlot, customNote?: string) => {
+    const logged = store.logMeal({
       slot: slotOverride ?? recipe.slot,
       title: recipe.title,
       proteinGrams: recipe.proteinGrams,
@@ -145,12 +154,46 @@ export function NowRoutineCard({
       recipeId: recipe.id,
       proteinSource: recipe.proteinSource,
     });
-    onFeedback?.(`${recipe.title} (+${recipe.proteinGrams}g prot)`);
+    showToast({
+      message: customNote ?? `${recipe.title} (+${recipe.proteinGrams}g prot)`,
+      tone: 'success',
+      actionLabel: 'Desfazer',
+      onAction: () => {
+        store.removeMeal(logged.id);
+      },
+    });
+  };
+
+  const logWaterQuick = (amountMl: number, label: string) => {
+    store.addWater(amountMl, label);
+    showToast({
+      message: `+${amountMl} ml registrados`,
+      tone: 'info',
+      actionLabel: 'Desfazer',
+      onAction: () => {
+        store.undoLastWater();
+      },
+    });
+  };
+
+  const logPlainWhey = () => {
+    if (!wheySupp || isWheyTaken) return;
+    store.toggleSupplement(wheySupp.id);
+    showToast({
+      message: `Whey registrado (+${wheyBonus}g prot)`,
+      tone: 'success',
+      actionLabel: 'Desfazer',
+      onAction: () => {
+        store.toggleSupplement(wheySupp.id);
+      },
+    });
   };
 
   const canCycle =
     (activeBlock === 'breakfast' && breakfastOptionsCount > 1) ||
-    (activeBlock === 'afternoon' && afternoonOptionsCount > 1) ||
+    (activeBlock === 'afternoon' &&
+      afternoonOptionsCount > 1 &&
+      !store.wheyCoveredByMeal) ||
     (activeBlock === 'dinner' && dinnerOptionsCount > 1);
 
   const handleCycle = () => {
@@ -158,6 +201,20 @@ export function NowRoutineCard({
     else if (activeBlock === 'afternoon') onCycleAfternoon();
     else if (activeBlock === 'dinner') onCycleDinner();
   };
+
+  const cycleKey =
+    activeBlock === 'breakfast'
+      ? `b-${breakfastRecipe?.id ?? 'none'}`
+      : activeBlock === 'afternoon'
+        ? `a-${afternoonRecipe?.id ?? 'none'}-${isWheyPlainOnly ? 'plain' : store.wheyCoveredByMeal ? 'upg' : 'open'}`
+        : activeBlock === 'dinner'
+          ? `d-${dinnerRecipe?.id ?? 'none'}`
+          : activeBlock;
+
+  const afternoonUpgradeDelta =
+    afternoonRecipe && isRecipeWheyBased(afternoonRecipe)
+      ? Math.max(0, afternoonRecipe.proteinGrams - wheyBonus)
+      : afternoonRecipe?.proteinGrams ?? 0;
 
   return (
     <section
@@ -167,7 +224,7 @@ export function NowRoutineCard({
       {/* Subtle Ambient Corner Wash */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-80"
+        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full opacity-75"
         style={{
           background: isBlockDone
             ? 'radial-gradient(circle, rgba(16, 212, 142, 0.22) 0%, transparent 70%)'
@@ -175,26 +232,24 @@ export function NowRoutineCard({
         }}
       />
 
-      {/* Eyebrow Row */}
+      {/* Eyebrow Row: Short & Crisp ("AGORA · 17:00") */}
       <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 min-w-0">
           <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              isBlockDone ? '' : 'animate-pulse'
-            }`}
+            className="w-2 h-2 rounded-full shrink-0"
             style={{ backgroundColor: isBlockDone ? 'var(--accent)' : meta.color }}
           />
           <span
-            className="text-[10.5px] font-bold uppercase tracking-[0.06em] font-rounded truncate"
+            className="text-[11px] font-bold uppercase tracking-[0.06em] font-rounded nutre-tabular truncate"
             style={{ color: isBlockDone ? 'var(--accent)' : meta.color }}
           >
-            Agora · {timeByBlock[activeBlock]} · {meta.eyebrow}
+            Agora · {timeByBlock[activeBlock]}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {isBlockDone && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)]">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Feito
             </span>
@@ -204,286 +259,386 @@ export function NowRoutineCard({
               type="button"
               onClick={handleCycle}
               aria-label="Trocar sugestão"
-              className="nutre-press w-7 h-7 rounded-full bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)] flex items-center justify-center"
+              className="nutre-press min-w-[42px] min-h-[42px] -my-1.5 -mr-1 rounded-full bg-[var(--surface-2)] text-[var(--text-secondary)] flex items-center justify-center"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Contextual Content & 1 Giant Primary CTA */}
-      <div className="relative z-10 mt-2">
-        {activeBlock === 'wake' && (
-          <>
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
-              {hasInitialWater
-                ? 'Hidratação inicial destravada'
-                : 'Primeiro copo do dia'}
-            </h2>
-            <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 leading-snug">
-              {hasInitialWater
-                ? 'Ótimo começo! Mantenha o ritmo até o café das 10h.'
-                : '350ml logo ao acordar já adiantam sua meta antes da academia.'}
-            </p>
-            <div className="mt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  store.addWater(350, 'Água ao acordar');
-                  onFeedback?.('+350ml de água inicial!');
-                }}
-                className="nutre-press w-full min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-sm"
-              >
-                <Droplets className="w-4 h-4" />
-                Beber +350ml agora
-              </button>
-            </div>
-          </>
-        )}
-
-        {activeBlock === 'breakfast' && breakfastRecipe && (
-          <>
-            <div className="flex items-start gap-2.5">
-              <span className="text-[26px] leading-none mt-0.5" aria-hidden="true">
-                {breakfastRecipe.emoji}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
-                  {breakfastRecipe.title}
-                </h2>
-                <p className="font-rounded text-[12px] text-[var(--text-secondary)] mt-0.5">
-                  <strong className="text-[var(--accent)]">
-                    {breakfastRecipe.proteinGrams}g prot
-                  </strong>{' '}
-                  · {breakfastRecipe.prepMinutes} min
-                  {breakfastRecipe.equipment[0]
-                    ? ` · ${EQUIPMENT_LABELS[breakfastRecipe.equipment[0]]}`
-                    : ''}
-                </p>
+      {/* Contextual Content & Clear Action Row */}
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={cycleKey}
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
+          transition={{ duration: 0.16, ease: EASE.outQuint }}
+          className="relative z-10 mt-2.5"
+        >
+          {activeBlock === 'wake' && (
+            <>
+              <h2 className="text-[17px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                {hasInitialWater ? 'Hidratação inicial feita' : 'Primeiro copo do dia'}
+              </h2>
+              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 truncate">
+                {hasInitialWater
+                  ? 'Ritmo aberto até o café da manhã'
+                  : '350 ml ao acordar para destravar o dia'}
+              </p>
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => logWaterQuick(350, 'Água ao acordar')}
+                  className="nutre-press w-full min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <Droplets className="w-4 h-4" />
+                  Beber +350 ml agora
+                </button>
               </div>
-            </div>
+            </>
+          )}
 
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => logRecipe(breakfastRecipe, 'breakfast')}
-                className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm"
-              >
-                <Check className="w-4 h-4 stroke-[2.6]" />
-                Já comi (+{breakfastRecipe.proteinGrams}g)
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenRecipe(breakfastRecipe.id)}
-                className="nutre-press min-h-[44px] px-3.5 rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-semibold flex items-center justify-center gap-1.5 shrink-0"
-              >
-                <BookOpen className="w-4 h-4 text-[var(--water)]" />
-                Receita
-              </button>
-            </div>
-          </>
-        )}
-
-        {activeBlock === 'workout' && (
-          <>
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
-              Musculação + Cardio · Hidratação
-            </h2>
-            <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 leading-snug font-rounded">
-              {todayLog.isTrainingDay
-                ? `Bônus de +${profile.trainingDayWaterBonusMl}ml ativo — garanta a água intra-treino.`
-                : 'Hoje está como descanso — ative se estiver treinando.'}
-            </p>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  store.addWater(500, 'Intra-treino');
-                  onFeedback?.('+500ml intra-treino registrados!');
-                }}
-                className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm"
-              >
-                <Droplets className="w-4 h-4" />
-                +500ml intra-treino
-              </button>
-              <button
-                type="button"
-                onClick={() => store.toggleTrainingDay()}
-                className={`nutre-press min-h-[44px] px-3.5 rounded-[15px] text-[12.5px] font-semibold shrink-0 ${
-                  todayLog.isTrainingDay
-                    ? 'bg-[var(--water-soft)] text-[var(--water)]'
-                    : 'bg-[var(--surface-2)] text-[var(--muted)]'
-                }`}
-              >
-                {todayLog.isTrainingDay ? 'Treino ON' : 'Descanso'}
-              </button>
-            </div>
-          </>
-        )}
-
-        {activeBlock === 'lunch' && (
-          <>
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
-              {lunchMeals.length > 0
-                ? lunchMeals[lunchMeals.length - 1].title
-                : 'Almoço da Mãe em 1 toque'}
-            </h2>
-            <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 leading-snug">
-              {lunchMeals.length > 0 ? (
-                <span className="font-rounded text-[var(--accent)] font-semibold">
-                  +{lunchMeals[lunchMeals.length - 1].proteinGrams}g prot ·{' '}
-                  {lunchMeals[lunchMeals.length - 1].calories} kcal registrados
-                </span>
-              ) : untakenLunchSupps.length > 0 ? (
-                <span className="inline-flex items-center gap-1 text-[var(--amber)]">
-                  <Pill className="w-3.5 h-3.5 shrink-0" />
-                  Lembre de tomar Vit D3 + Ômega 3 junto com o prato!
-                </span>
-              ) : (
-                'Escolha só a proteína de hoje e o tamanho do prato.'
-              )}
-            </p>
-            <div className="mt-3">
-              <button
-                type="button"
-                onClick={onOpenMomsLunch}
-                className="nutre-press w-full min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-sm"
-              >
-                <UtensilsCrossed className="w-4 h-4" />
-                {lunchMeals.length > 0
-                  ? 'Registrar outro prato do almoço'
-                  : 'Registrar Almoço da Mãe'}
-              </button>
-            </div>
-          </>
-        )}
-
-        {activeBlock === 'afternoon' && (
-          <>
-            <div className="flex items-start gap-2.5">
-              <span className="text-[24px] leading-none mt-0.5" aria-hidden="true">
-                {afternoonRecipe?.emoji ?? '🥤'}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
-                  {afternoonRecipe
-                    ? afternoonRecipe.title
-                    : 'Ponte do Whey da Tarde'}
-                </h2>
-                <p className="font-rounded text-[12px] text-[var(--text-secondary)] mt-0.5">
-                  {wheySupp && !isWheyTaken
-                    ? `1 scoop garante +${wheySupp.proteinBonusGrams ?? 24}g · ou faça esse upgrade sem enjoar`
-                    : afternoonRecipe
-                      ? `${afternoonRecipe.proteinGrams}g prot · ${afternoonRecipe.prepMinutes} min`
-                      : 'Proteína estratégica para chegar tranquilo no jantar'}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center gap-2">
-              {wheySupp && !isWheyTaken ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    store.toggleSupplement(wheySupp.id);
-                    onFeedback?.(
-                      `Whey marcado (+${wheySupp.proteinBonusGrams ?? 24}g prot)`,
-                    );
-                  }}
-                  className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm"
-                >
-                  <Check className="w-4 h-4 stroke-[2.6]" />
-                  Marcar Whey (+{wheySupp.proteinBonusGrams ?? 24}g)
-                </button>
-              ) : afternoonRecipe ? (
-                <button
-                  type="button"
-                  onClick={() => logRecipe(afternoonRecipe, 'afternoon')}
-                  className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm"
-                >
-                  <Check className="w-4 h-4 stroke-[2.6]" />
-                  Já comi (+{afternoonRecipe.proteinGrams}g)
-                </button>
-              ) : null}
-
-              {afternoonRecipe && (
-                <button
-                  type="button"
-                  onClick={() => onOpenRecipe(afternoonRecipe.id)}
-                  className="nutre-press min-h-[44px] px-3.5 rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-semibold flex items-center justify-center gap-1.5 shrink-0"
-                >
-                  <BookOpen className="w-4 h-4 text-[var(--violet)]" />
-                  Upgrade
-                </button>
-              )}
-            </div>
-          </>
-        )}
-
-        {activeBlock === 'dinner' && (
-          <>
-            {dinnerRecipe ? (
+          {activeBlock === 'breakfast' && breakfastRecipe && (
+            <>
               <div className="flex items-start gap-2.5">
                 <span className="text-[26px] leading-none mt-0.5" aria-hidden="true">
-                  {dinnerRecipe.emoji}
+                  {breakfastRecipe.emoji}
                 </span>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
-                    {dinnerRecipe.title}
+                    {breakfastRecipe.title}
                   </h2>
-                  <p className="font-rounded text-[12px] text-[var(--text-secondary)] mt-0.5">
+                  <p className="font-rounded nutre-tabular text-[12px] text-[var(--text-secondary)] mt-0.5 truncate">
                     <strong className="text-[var(--accent)]">
-                      {dinnerRecipe.proteinGrams}g prot
+                      {breakfastRecipe.proteinGrams}g prot
                     </strong>{' '}
-                    · {dinnerRecipe.prepMinutes} min
-                    {dinnerRecipe.equipment[0]
-                      ? ` · ${EQUIPMENT_LABELS[dinnerRecipe.equipment[0]]}`
+                    · {breakfastRecipe.prepMinutes} min
+                    {breakfastRecipe.equipment[0]
+                      ? ` · ${EQUIPMENT_LABELS[breakfastRecipe.equipment[0]]}`
                       : ''}
                   </p>
                 </div>
               </div>
-            ) : (
-              <h2 className="text-[16.5px] font-bold text-[var(--text)]">
-                Jantar Cara de Lanche
-              </h2>
-            )}
 
-            <div className="mt-3 flex items-center gap-2">
-              {dinnerRecipe && (
+              <div className="mt-3 flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => logRecipe(dinnerRecipe, 'dinner')}
-                  className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-sm px-3"
+                  onClick={() => logRecipe(breakfastRecipe, 'breakfast')}
+                  className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm px-3"
                 >
                   <Check className="w-4 h-4 stroke-[2.6] shrink-0" />
-                  <span className="truncate">Já comi (+{dinnerRecipe.proteinGrams}g)</span>
+                  <span className="truncate">
+                    Já comi (+{breakfastRecipe.proteinGrams}g)
+                  </span>
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenSosSnack}
-                className="nutre-press min-h-[44px] px-3 rounded-[15px] bg-[var(--danger-soft)] text-[var(--danger)] text-[12.5px] font-bold flex items-center justify-center gap-1 shrink-0"
-              >
-                <ShieldAlert className="w-4 h-4 shrink-0" />
-                SOS Lanche
-              </button>
-
-              {dinnerRecipe && (
                 <button
                   type="button"
-                  onClick={() => onOpenRecipe(dinnerRecipe.id)}
-                  aria-label="Ver receita do jantar"
-                  className="nutre-press min-h-[44px] w-[44px] rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] flex items-center justify-center shrink-0"
+                  onClick={() => handleOpenRecipe(breakfastRecipe.id)}
+                  className="nutre-press min-h-[44px] px-3.5 rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-semibold flex items-center justify-center gap-1.5 shrink-0"
                 >
-                  <BookOpen className="w-4 h-4" />
+                  <BookOpen className="w-4 h-4 text-[var(--water)]" />
+                  Receita
                 </button>
+              </div>
+            </>
+          )}
+
+          {activeBlock === 'workout' && (
+            <>
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                Treino · Hidratação
+              </h2>
+              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 truncate font-rounded nutre-tabular">
+                {todayLog.isTrainingDay
+                  ? `Bônus +${profile.trainingDayWaterBonusMl} ml ativo · mantenha a garrafa perto`
+                  : 'Hoje está em descanso · ative se for treinar'}
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => logWaterQuick(500, 'Intra-treino')}
+                  className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <Droplets className="w-4 h-4" />
+                  +500 ml intra-treino
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !todayLog.isTrainingDay;
+                    store.toggleTrainingDay();
+                    showToast({
+                      message: next
+                        ? `Treino ativo (+${profile.trainingDayWaterBonusMl} ml)`
+                        : 'Dia de descanso',
+                      tone: 'info',
+                    });
+                  }}
+                  className={`nutre-press min-h-[44px] px-3.5 rounded-[15px] text-[12.5px] font-semibold shrink-0 ${
+                    todayLog.isTrainingDay
+                      ? 'bg-[var(--water-soft)] text-[var(--water)]'
+                      : 'bg-[var(--surface-2)] text-[var(--muted)]'
+                  }`}
+                >
+                  {todayLog.isTrainingDay ? 'Treino ON' : 'Descanso'}
+                </button>
+              </div>
+            </>
+          )}
+
+          {activeBlock === 'lunch' && (
+            <>
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                {lunchMeals.length > 0
+                  ? lunchMeals[lunchMeals.length - 1].title
+                  : 'Almoço da Mãe'}
+              </h2>
+              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5 truncate">
+                {lunchMeals.length > 0 ? (
+                  <span className="font-rounded nutre-tabular text-[var(--accent)] font-semibold">
+                    +{lunchMeals[lunchMeals.length - 1].proteinGrams}g prot ·{' '}
+                    {lunchMeals[lunchMeals.length - 1].calories} kcal registrados
+                  </span>
+                ) : untakenLunchSupps.length > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[var(--amber)]">
+                    <Pill className="w-3.5 h-3.5 shrink-0" />
+                    Aproveite para tomar Vit D3 + Ômega 3 junto
+                  </span>
+                ) : (
+                  'Proteína do dia + tamanho do prato em 1 toque'
+                )}
+              </p>
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={onOpenMomsLunch}
+                  className="nutre-press w-full min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <UtensilsCrossed className="w-4 h-4" />
+                  {lunchMeals.length > 0
+                    ? 'Registrar outro prato'
+                    : 'Registrar Almoço da Mãe'}
+                </button>
+              </div>
+            </>
+          )}
+
+          {activeBlock === 'afternoon' && (
+            <>
+              {/* Case 1: Upgrade or afternoon meal already logged */}
+              {store.wheyCoveredByMeal || afternoonMeals.length > 0 ? (
+                <>
+                  <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                    {afternoonMeals[afternoonMeals.length - 1]?.title ??
+                      'Lanche da tarde registrado'}
+                  </h2>
+                  <p className="font-rounded nutre-tabular text-[12px] text-[var(--accent)] font-semibold mt-0.5 truncate">
+                    +{afternoonMeals[afternoonMeals.length - 1]?.proteinGrams ?? wheyBonus}g prot · tudo certo para chegar leve no jantar
+                  </p>
+                  {afternoonRecipe && (
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRecipe(afternoonRecipe.id)}
+                        className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <BookOpen className="w-4 h-4 text-[var(--violet)]" />
+                        Ver receita do upgrade
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : isWheyPlainOnly ? (
+                /* Case 2: Plain Whey already marked — calm feedback + optional delta upgrade */
+                <>
+                  <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                    Whey da tarde garantido (+{wheyBonus}g)
+                  </h2>
+                  <p className="font-rounded nutre-tabular text-[12px] text-[var(--text-secondary)] mt-0.5 truncate">
+                    {afternoonRecipe && afternoonUpgradeDelta > 0
+                      ? `Quer turbinar? ${afternoonRecipe.title} (+${afternoonUpgradeDelta}g extras)`
+                      : 'Proteína da tarde em dia · próximo passo é o jantar'}
+                  </p>
+                  {afternoonRecipe && (
+                    <div className="mt-3 flex items-center gap-2">
+                      {afternoonUpgradeDelta > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            logRecipe(
+                              afternoonRecipe,
+                              'afternoon',
+                              `${afternoonRecipe.title} (+${afternoonUpgradeDelta}g extras)`,
+                            )
+                          }
+                          className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-bold flex items-center justify-center gap-1.5 px-3"
+                        >
+                          <Check className="w-4 h-4 text-[var(--accent)] stroke-[2.6] shrink-0" />
+                          <span className="truncate">
+                            Turbinar (+{afternoonUpgradeDelta}g)
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRecipe(afternoonRecipe.id)}
+                        className="nutre-press min-h-[44px] px-3.5 rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] text-[13px] font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                      >
+                        <BookOpen className="w-4 h-4 text-[var(--violet)]" />
+                        Receita
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : afternoonRecipe ? (
+                /* Case 3: Fresh afternoon card — primary CTA matches displayed upgrade recipe! */
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenRecipe(afternoonRecipe.id)}
+                    className="nutre-press w-full text-left flex items-center gap-2.5 rounded-[14px] -mx-1 px-1 py-0.5"
+                  >
+                    <span className="text-[26px] leading-none shrink-0" aria-hidden="true">
+                      {afternoonRecipe.emoji}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                        {afternoonRecipe.title}
+                      </h2>
+                      <p className="font-rounded nutre-tabular text-[12px] text-[var(--text-secondary)] mt-0.5 truncate">
+                        <strong className="text-[var(--accent)]">
+                          {afternoonRecipe.proteinGrams}g prot
+                        </strong>{' '}
+                        · {afternoonRecipe.prepMinutes} min
+                        {afternoonRecipe.equipment[0]
+                          ? ` · ${EQUIPMENT_LABELS[afternoonRecipe.equipment[0]]}`
+                          : ''}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[var(--muted)] shrink-0" />
+                  </button>
+
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => logRecipe(afternoonRecipe, 'afternoon')}
+                      className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-sm px-3"
+                    >
+                      <Check className="w-4 h-4 stroke-[2.6] shrink-0" />
+                      <span className="truncate">
+                        Fiz este upgrade (+{afternoonRecipe.proteinGrams}g)
+                      </span>
+                    </button>
+
+                    {wheySupp && (
+                      <button
+                        type="button"
+                        onClick={logPlainWhey}
+                        className="nutre-press min-h-[44px] px-3 rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] font-rounded nutre-tabular text-[12.5px] font-semibold flex items-center justify-center shrink-0 whitespace-nowrap"
+                      >
+                        Só Whey (+{wheyBonus}g)
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                    Whey da Tarde
+                  </h2>
+                  <p className="font-rounded nutre-tabular text-[12px] text-[var(--text-secondary)] mt-0.5 truncate">
+                    +{wheyBonus}g · 1 scoop rápido
+                  </p>
+                  {wheySupp && (
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        onClick={logPlainWhey}
+                        className="nutre-press w-full min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13.5px] font-bold flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Check className="w-4 h-4 stroke-[2.6]" />
+                        Marcar Whey (+{wheyBonus}g)
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+
+          {activeBlock === 'dinner' && (
+            <>
+              {dinnerRecipe ? (
+                <div className="flex items-start gap-2.5">
+                  <span className="text-[26px] leading-none mt-0.5" aria-hidden="true">
+                    {dinnerRecipe.emoji}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text)] leading-snug">
+                      {dinnerRecipe.title}
+                    </h2>
+                    <p className="font-rounded nutre-tabular text-[12px] text-[var(--text-secondary)] mt-0.5 truncate">
+                      <strong className="text-[var(--accent)]">
+                        {dinnerRecipe.proteinGrams}g prot
+                      </strong>{' '}
+                      · {dinnerRecipe.prepMinutes} min
+                      {dinnerRecipe.equipment[0]
+                        ? ` · ${EQUIPMENT_LABELS[dinnerRecipe.equipment[0]]}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h2 className="text-[16.5px] font-bold text-[var(--text)]">
+                    Jantar Prático
+                  </h2>
+                  <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 truncate">
+                    Cara de lanche para fechar o dia leve
+                  </p>
+                </>
+              )}
+
+              <div className="mt-3 flex items-center gap-2">
+                {dinnerRecipe && (
+                  <button
+                    type="button"
+                    onClick={() => logRecipe(dinnerRecipe, 'dinner')}
+                    className="nutre-press flex-1 min-h-[44px] rounded-[15px] bg-[var(--accent-solid)] text-white text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-sm px-3"
+                  >
+                    <Check className="w-4 h-4 stroke-[2.6] shrink-0" />
+                    <span className="truncate">
+                      Já comi (+{dinnerRecipe.proteinGrams}g)
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onOpenSosSnack}
+                  className="nutre-press min-h-[44px] px-3 rounded-[15px] bg-[var(--danger-soft)] text-[var(--danger)] text-[12.5px] font-bold flex items-center justify-center gap-1 shrink-0"
+                >
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  Lanche SOS
+                </button>
+
+                {dinnerRecipe && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenRecipe(dinnerRecipe.id)}
+                    aria-label="Ver receita do jantar"
+                    className="nutre-press min-h-[44px] w-[44px] rounded-[15px] bg-[var(--surface-2)] text-[var(--text)] flex items-center justify-center shrink-0"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </m.div>
+      </AnimatePresence>
     </section>
   );
 }

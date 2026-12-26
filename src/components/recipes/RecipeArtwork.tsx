@@ -10,7 +10,7 @@ export type CulinaryAtmosphere =
   | 'coastal-fresh'
   | 'cocoa-velvet';
 
-export type ArtworkVariant = 'carousel' | 'catalog' | 'hero';
+export type ArtworkVariant = 'carousel' | 'catalog' | 'hero' | 'thumbnail';
 
 interface RecipeArtworkProps {
   recipe: Recipe;
@@ -34,31 +34,31 @@ const ATMOSPHERE_PALETTES: Record<CulinaryAtmosphere, AtmospherePalette> = {
     baseGradient:
       'linear-gradient(135deg, #92400E 0%, #D97706 48%, #F59E0B 100%)',
     spotlight:
-      'radial-gradient(circle at 78% 26%, rgba(254, 243, 199, 0.42) 0%, rgba(254, 243, 199, 0) 58%)',
+      'radial-gradient(circle at 78% 26%, rgba(254, 243, 199, 0.40) 0%, rgba(254, 243, 199, 0) 58%)',
     secondaryGlow:
       'radial-gradient(circle at 16% 84%, rgba(120, 53, 15, 0.45) 0%, transparent 55%)',
-    ringFill: 'rgba(255, 251, 235, 0.16)',
-    ringStroke: 'rgba(254, 243, 199, 0.36)',
+    ringFill: 'rgba(69, 26, 3, 0.34)',
+    ringStroke: 'rgba(254, 243, 199, 0.38)',
   },
   'berry-cream': {
     baseGradient:
       'linear-gradient(135deg, #9D174D 0%, #E11D48 50%, #FB7185 100%)',
     spotlight:
-      'radial-gradient(circle at 76% 24%, rgba(255, 228, 230, 0.40) 0%, rgba(255, 228, 230, 0) 58%)',
+      'radial-gradient(circle at 76% 24%, rgba(255, 228, 230, 0.38) 0%, rgba(255, 228, 230, 0) 58%)',
     secondaryGlow:
       'radial-gradient(circle at 18% 82%, rgba(131, 24, 67, 0.42) 0%, transparent 55%)',
-    ringFill: 'rgba(255, 241, 242, 0.16)',
-    ringStroke: 'rgba(255, 228, 230, 0.36)',
+    ringFill: 'rgba(80, 7, 36, 0.34)',
+    ringStroke: 'rgba(255, 228, 230, 0.38)',
   },
   'grill-ember': {
     baseGradient:
       'linear-gradient(135deg, #9A3412 0%, #EA580C 50%, #F59E0B 100%)',
     spotlight:
-      'radial-gradient(circle at 76% 26%, rgba(255, 237, 213, 0.38) 0%, rgba(255, 237, 213, 0) 58%)',
+      'radial-gradient(circle at 76% 26%, rgba(255, 237, 213, 0.36) 0%, rgba(255, 237, 213, 0) 58%)',
     secondaryGlow:
       'radial-gradient(circle at 15% 86%, rgba(124, 45, 18, 0.48) 0%, transparent 55%)',
-    ringFill: 'rgba(255, 247, 237, 0.16)',
-    ringStroke: 'rgba(255, 237, 213, 0.34)',
+    ringFill: 'rgba(67, 20, 7, 0.34)',
+    ringStroke: 'rgba(255, 237, 213, 0.36)',
   },
   'herb-golden': {
     baseGradient:
@@ -67,28 +67,28 @@ const ATMOSPHERE_PALETTES: Record<CulinaryAtmosphere, AtmospherePalette> = {
       'radial-gradient(circle at 78% 26%, rgba(236, 253, 245, 0.34) 0%, rgba(236, 253, 245, 0) 58%)',
     secondaryGlow:
       'radial-gradient(circle at 14% 85%, rgba(6, 78, 59, 0.45) 0%, transparent 55%)',
-    ringFill: 'rgba(236, 253, 245, 0.16)',
-    ringStroke: 'rgba(209, 250, 229, 0.36)',
+    ringFill: 'rgba(2, 44, 34, 0.34)',
+    ringStroke: 'rgba(209, 250, 229, 0.38)',
   },
   'coastal-fresh': {
     baseGradient:
       'linear-gradient(135deg, #075985 0%, #0284C7 52%, #22D3EE 100%)',
     spotlight:
-      'radial-gradient(circle at 76% 24%, rgba(224, 242, 254, 0.40) 0%, rgba(224, 242, 254, 0) 58%)',
+      'radial-gradient(circle at 76% 24%, rgba(224, 242, 254, 0.38) 0%, rgba(224, 242, 254, 0) 58%)',
     secondaryGlow:
       'radial-gradient(circle at 16% 85%, rgba(12, 74, 110, 0.44) 0%, transparent 55%)',
-    ringFill: 'rgba(240, 249, 255, 0.16)',
-    ringStroke: 'rgba(224, 242, 254, 0.36)',
+    ringFill: 'rgba(8, 47, 73, 0.34)',
+    ringStroke: 'rgba(224, 242, 254, 0.38)',
   },
   'cocoa-velvet': {
     baseGradient:
       'linear-gradient(135deg, #451A03 0%, #7C2D12 48%, #C2410C 100%)',
     spotlight:
-      'radial-gradient(circle at 76% 26%, rgba(254, 215, 170, 0.34) 0%, rgba(254, 215, 170, 0) 58%)',
+      'radial-gradient(circle at 76% 26%, rgba(254, 215, 170, 0.32) 0%, rgba(254, 215, 170, 0) 58%)',
     secondaryGlow:
       'radial-gradient(circle at 14% 84%, rgba(59, 29, 20, 0.55) 0%, transparent 58%)',
-    ringFill: 'rgba(255, 247, 237, 0.15)',
-    ringStroke: 'rgba(254, 215, 170, 0.32)',
+    ringFill: 'rgba(38, 15, 4, 0.38)',
+    ringStroke: 'rgba(254, 215, 170, 0.34)',
   },
 };
 
@@ -353,20 +353,58 @@ export function RecipeArtwork({
   const atmosphere = getCulinaryAtmosphere(recipe);
   const palette = ATMOSPHERE_PALETTES[atmosphere];
 
+  // Crisp compact 72x72 / 76x76 rounded-square thumbnail for catalog rows
+  // Zero backdrop-filter, zero overflowing overlays
+  if (variant === 'thumbnail') {
+    return (
+      <div
+        aria-hidden="true"
+        className={`relative overflow-hidden select-none flex items-center justify-center rounded-[18px] ${
+          className || 'w-[72px] h-[72px]'
+        }`}
+        style={{
+          background: palette.baseGradient,
+          boxShadow: 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.22)',
+        }}
+      >
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{ background: palette.spotlight }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{ background: palette.secondaryGlow }}
+        />
+        <div
+          className="relative flex items-center justify-center w-[50px] h-[50px] rounded-full"
+          style={{
+            backgroundColor: palette.ringFill,
+            border: `1px solid ${palette.ringStroke}`,
+            boxShadow:
+              'inset 0 1px 0 rgba(255,255,255,0.32), 0 6px 14px -4px rgba(0,0,0,0.35)',
+          }}
+        >
+          <span className="text-[28px] leading-none">{recipe.emoji}</span>
+        </div>
+      </div>
+    );
+  }
+
   const isHero = variant === 'hero';
   const isCarousel = variant === 'carousel';
 
+  // Anchored cleanly in lower-right so top-corner favorite/plan/close buttons NEVER collide
   const dishPositionClass = isHero
-    ? 'right-5 top-1/2 -translate-y-[54%] w-[116px] h-[116px]'
+    ? 'right-4 bottom-4 w-[100px] h-[100px]'
     : isCarousel
-      ? 'right-4 top-1/2 -translate-y-1/2 w-[92px] h-[92px]'
-      : 'right-4 top-1/2 -translate-y-1/2 w-[88px] h-[88px]';
+      ? 'right-3.5 bottom-3 w-[74px] h-[74px]'
+      : 'right-3.5 bottom-3 w-[72px] h-[72px]';
 
   const emojiSizeClass = isHero
-    ? 'text-[56px]'
+    ? 'text-[48px]'
     : isCarousel
-      ? 'text-[46px]'
-      : 'text-[44px]';
+      ? 'text-[36px]'
+      : 'text-[34px]';
 
   return (
     <div
@@ -388,33 +426,27 @@ export function RecipeArtwork({
       {/* Bespoke Culinary Studio SVG Motif */}
       <AtmosphereSvgMotif atmosphere={atmosphere} />
 
-      {/* Elevated Studio Dish Medallion + Depth Emoji */}
+      {/* Elevated Studio Dish Medallion — crisp tinted surface, ZERO backdrop-filter */}
       <div
         aria-hidden="true"
         className={`absolute pointer-events-none flex items-center justify-center rounded-full ${dishPositionClass}`}
         style={{
           backgroundColor: palette.ringFill,
-          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.4), 0 16px 32px -8px rgba(0,0,0,0.34)`,
+          boxShadow:
+            'inset 0 1px 0 rgba(255,255,255,0.34), 0 12px 24px -6px rgba(0,0,0,0.38)',
           border: `1px solid ${palette.ringStroke}`,
-          backdropFilter: 'blur(6px)',
-          WebkitBackdropFilter: 'blur(6px)',
         }}
       >
         {/* Inner Ceramic Rim */}
         <div
-          className="absolute inset-[10px] rounded-full"
+          className="absolute inset-[8px] rounded-full"
           style={{
-            border: `1px solid rgba(255,255,255,0.22)`,
+            border: '1px solid rgba(255,255,255,0.20)',
             background:
-              'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.03) 70%)',
+              'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.02) 72%)',
           }}
         />
-        <span
-          className={`relative leading-none ${emojiSizeClass}`}
-          style={{
-            filter: 'drop-shadow(0 8px 14px rgba(0, 0, 0, 0.32))',
-          }}
-        >
+        <span className={`relative leading-none ${emojiSizeClass}`}>
           {recipe.emoji}
         </span>
       </div>
@@ -425,7 +457,7 @@ export function RecipeArtwork({
         className="absolute inset-0 pointer-events-none"
         style={{
           background: isHero
-            ? 'linear-gradient(to top, rgba(9, 11, 14, 0.84) 0%, rgba(9, 11, 14, 0.28) 54%, rgba(9, 11, 14, 0.14) 100%)'
+            ? 'linear-gradient(to top, rgba(9, 11, 14, 0.86) 0%, rgba(9, 11, 14, 0.30) 54%, rgba(9, 11, 14, 0.14) 100%)'
             : 'linear-gradient(to top, rgba(9, 11, 14, 0.72) 0%, rgba(9, 11, 14, 0.12) 55%, transparent 100%)',
         }}
       />
@@ -434,7 +466,7 @@ export function RecipeArtwork({
       {(topLeftOverlay || topRightOverlay) && (
         <div
           className={`absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 ${
-            isHero ? 'px-4 pt-5' : 'px-3 pt-3'
+            isHero ? 'px-4 pt-5' : 'px-2.5 pt-2.5'
           }`}
         >
           <div className="min-w-0 flex items-center gap-1.5 flex-wrap">

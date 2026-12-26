@@ -95,7 +95,7 @@ export function generateRoutineIcs(
   const todayKey = getLocalDateKey();
   const dtstamp = formatDtstampUtc();
   const targetMl = calculateWaterTargetMl(profile, isTrainingDay);
-  const checkpoints = getWaterCheckpoints(targetMl, isTrainingDay);
+  const checkpoints = getWaterCheckpoints(targetMl, isTrainingDay, profile);
 
   const events: IcsEventSpec[] = [];
 
@@ -177,7 +177,7 @@ export function getIosShortcutsGuide(
     .join('\n');
 
   return [
-    'Automação no app Atalhos (iOS 18 / iPhone 17 Pro):',
+    'Automação no app Atalhos (iPhone):',
     '1. Abra o app "Atalhos" → aba "Automação" → "+" → "Hora do Dia".',
     '2. Marque "Diariamente" e "Executar Imediatamente".',
     '3. Adicione a ação "Mostrar Notificação" com o texto do horário:',
