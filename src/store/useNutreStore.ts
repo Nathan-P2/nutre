@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RECIPES } from '../data/recipes';
 import { DEFAULT_SUPPLEMENTS } from '../data/supplements';
 import type {
   AntiBoredomState,
   DailyLog,
   LoggedMeal,
+  MealSlot,
   ProteinSource,
   Recipe,
   ShoppingItem,
@@ -18,7 +20,9 @@ import {
   calculateSupplementStreak,
   calculateWaterStreak,
   calculateWaterTargetMl,
+  formatQuantity,
   getLocalDateKey,
+  normalizeUnitKey,
 } from '../utils/calculations';
 
 const STORAGE_KEY = 'nutre:v1:state';
@@ -42,14 +46,14 @@ export const DEFAULT_PROFILE: UserProfile = {
   theme: 'dark',
 };
 
-const DEFAULT_WEIGHT_HISTORY: WeightEntry[] = [{ date: '2026-09-29', kg: 78 }];
-
 const DEFAULT_ANTI_BOREDOM: AntiBoredomState = {
   snoozedRecipeIds: {},
   snoozedProteins: {},
   favoriteRecipeIds: [],
   weeklyPlanRecipeIds: [],
 };
+
+export type AddShoppingItemResult = 'added' | 'unchecked' | 'exists';
 
 interface PersistedState {
   profile: UserProfile;
@@ -58,6 +62,50 @@ interface PersistedState {
   shoppingList: ShoppingItem[];
   weightHistory: WeightEntry[];
   antiBoredom: AntiBoredomState;
+}
+
+const WHEY_RECIPE_IDS = new Set<string>(
+  RECIPES.filter(
+    (r) =>
+      r.proteinSource === 'whey' ||
+      r.ingredients.some((ing) => ing.id === 'whey-protein')
+  ).map((r) => r.id)
+);
+
+function isWheySupplement(sup: Pick<SupplementItem, 'id' | 'name'>): boolean {
+  const id = sup.id.toLowerCase();
+  const name = sup.name.toLowerCase();
+  return id === 'whey' || name.includes('whey');
+}
+
+function isAfternoonWheyMeal(
+  meal: Pick<
+    LoggedMeal,
+    'slot' | 'proteinSource' | 'recipeId' | 'includesWheySupplement'
+  >
+): boolean {
+  if (meal.includesWheySupplement) return true;
+  if (meal.slot !== 'afternoon') return false;
+  if (meal.proteinSource === 'whey') return true;
+  if (meal.recipeId && WHEY_RECIPE_IDS.has(meal.recipeId)) return true;
+  return false;
+}
+
+function inferMealSlotForNow(now: Date = new Date()): MealSlot {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (mins < 11 * 60 + 30) return 'breakfast';
+  if (mins < 15 * 60 + 30) return 'lunch';
+  if (mins < 19 * 60) return 'afternoon';
+  return 'dinner';
+}
+
+function normalizeShoppingName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
 }
 
 function createId(prefix: string): string {
@@ -77,6 +125,13 @@ function createEmptyDailyLog(date: string, isTrainingDay = true): DailyLog {
   };
 }
 
+function createDefaultWeightHistory(
+  todayKey: string,
+  weightKg = DEFAULT_PROFILE.currentWeightKg
+): WeightEntry[] {
+  return [{ date: todayKey, kg: weightKg }];
+}
+
 function createInitialState(): PersistedState {
   const todayKey = getLocalDateKey();
   return {
@@ -86,7 +141,7 @@ function createInitialState(): PersistedState {
     },
     supplements: DEFAULT_SUPPLEMENTS.map((item) => ({ ...item })),
     shoppingList: [],
-    weightHistory: DEFAULT_WEIGHT_HISTORY.map((entry) => ({ ...entry })),
+    weightHistory: createDefaultWeightHistory(todayKey, DEFAULT_PROFILE.currentWeightKg),
     antiBoredom: {
       snoozedRecipeIds: {},
       snoozedProteins: {},
@@ -153,10 +208,21 @@ function hydrateState(raw: unknown): PersistedState {
     ? obj.shoppingList
     : [];
 
-  const weightHistory: WeightEntry[] =
-    Array.isArray(obj.weightHistory) && obj.weightHistory.length > 0
-      ? obj.weightHistory
-      : DEFAULT_WEIGHT_HISTORY.map((entry) => ({ ...entry }));
+  let weightHistory: WeightEntry[];
+  if (Array.isArray(obj.weightHistory) && obj.weightHistory.length > 0) {
+    // Migra o placeholder hardcoded antigo ('2026-09-29') para a data atual
+    if (
+      obj.weightHistory.length === 1 &&
+      obj.weightHistory[0]?.date === '2026-09-29' &&
+      todayKey !== '2026-09-29'
+    ) {
+      weightHistory = [{ date: todayKey, kg: obj.weightHistory[0].kg }];
+    } else {
+      weightHistory = obj.weightHistory;
+    }
+  } else {
+    weightHistory = createDefaultWeightHistory(todayKey, profile.currentWeightKg);
+  }
 
   const antiBoredom = pruneExpiredSnoozes(
     {
@@ -187,18 +253,6 @@ function loadPersistedState(): PersistedState {
   }
 }
 
-function formatNumberPtBr(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded)
-    ? String(rounded)
-    : rounded.toFixed(1).replace('.', ',');
-}
-
-function formatQuantity(quantity: number, unit: string): string {
-  const num = formatNumberPtBr(quantity);
-  return unit.trim() ? `${num} ${unit.trim()}` : num;
-}
-
 function parseSimpleQuantity(text: string): { quantity: number; unit: string } | null {
   const match = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
   if (!match) return null;
@@ -213,8 +267,8 @@ function mergeQuantityText(
   addUnit: string
 ): string {
   const parsed = parseSimpleQuantity(existingText);
-  const normalizedAddUnit = addUnit.trim().toLowerCase();
-  if (parsed && parsed.unit.toLowerCase() === normalizedAddUnit) {
+  const normalizedAddUnit = normalizeUnitKey(addUnit);
+  if (parsed && normalizeUnitKey(parsed.unit) === normalizedAddUnit) {
     return formatQuantity(parsed.quantity + addQuantity, parsed.unit || addUnit);
   }
   const addition = formatQuantity(addQuantity, addUnit);
@@ -225,6 +279,9 @@ function mergeQuantityText(
 export function useNutreStore() {
   const [todayKey, setTodayKey] = useState<string>(() => getLocalDateKey());
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
+
+  const shoppingListRef = useRef<ShoppingItem[]>(state.shoppingList);
+  shoppingListRef.current = state.shoppingList;
 
   // Atualiza a data caso o usuário deixe o PWA aberto ao virar a meia-noite
   useEffect(() => {
@@ -287,17 +344,25 @@ export function useNutreStore() {
     [state.profile]
   );
 
+  // Detecta se o scoop de Whey da tarde já foi contabilizado numa receita Upgrade de Whey
+  const wheyCoveredByMeal = useMemo(
+    () => todayLog.meals.some((meal) => isAfternoonWheyMeal(meal)),
+    [todayLog.meals]
+  );
+
   const supplementMacroBonuses = useMemo(() => {
     let protein = 0;
     let calories = 0;
     for (const sup of state.supplements) {
-      if (todayLog.takenSupplementIds.includes(sup.id)) {
-        protein += sup.proteinBonusGrams ?? 0;
-        calories += sup.caloriesBonus ?? 0;
-      }
+      if (!todayLog.takenSupplementIds.includes(sup.id)) continue;
+      // Evita contagem dupla: se um Upgrade de Whey da tarde já foi registrado,
+      // o scoop (+24g / +120kcal) já faz parte da proteína/kcal totais da receita.
+      if (wheyCoveredByMeal && isWheySupplement(sup)) continue;
+      protein += sup.proteinBonusGrams ?? 0;
+      calories += sup.caloriesBonus ?? 0;
     }
     return { protein, calories };
-  }, [state.supplements, todayLog.takenSupplementIds]);
+  }, [state.supplements, todayLog.takenSupplementIds, wheyCoveredByMeal]);
 
   const proteinConsumedGrams = useMemo(() => {
     const mealsProtein = todayLog.meals.reduce(
@@ -400,30 +465,133 @@ export function useNutreStore() {
         id?: string;
         timestamp?: string;
       }
-    ) => {
-      const entry: LoggedMeal = {
+    ): LoggedMeal => {
+      const includesWhey = isAfternoonWheyMeal(meal);
+      const baseEntry: LoggedMeal = {
         ...meal,
         id: meal.id ?? createId('m'),
         timestamp: meal.timestamp ?? new Date().toISOString(),
         proteinGrams: Math.round(meal.proteinGrams),
         calories: Math.round(meal.calories),
+        ...(includesWhey ? { includesWheySupplement: true } : {}),
       };
-      updateTodayLog((log) => ({
-        ...log,
-        meals: [...log.meals, entry],
-      }));
+
+      setState((prev) => {
+        const currentLog =
+          prev.logsByDate[todayKey] ?? createEmptyDailyLog(todayKey, true);
+
+        let nextTaken = currentLog.takenSupplementIds;
+        let nextSupplements = prev.supplements;
+        let autoMarkedWhey = false;
+
+        // Ao registrar um Upgrade de Whey da tarde, marca o suplemento Whey como tomado
+        // automaticamente (sem somar +24g duplicados nos totais do dia).
+        if (includesWhey) {
+          const wheySup = prev.supplements.find(
+            (s) => s.enabled && isWheySupplement(s)
+          );
+          if (wheySup && !currentLog.takenSupplementIds.includes(wheySup.id)) {
+            autoMarkedWhey = true;
+            nextTaken = [...currentLog.takenSupplementIds, wheySup.id];
+            nextSupplements = prev.supplements.map((sup) =>
+              sup.id === wheySup.id && sup.stockRemaining !== undefined
+                ? { ...sup, stockRemaining: Math.max(0, sup.stockRemaining - 1) }
+                : sup
+            );
+          }
+        }
+
+        const entry: LoggedMeal = autoMarkedWhey
+          ? { ...baseEntry, autoMarkedWhey: true }
+          : baseEntry;
+
+        return {
+          ...prev,
+          supplements: nextSupplements,
+          logsByDate: {
+            ...prev.logsByDate,
+            [todayKey]: {
+              ...currentLog,
+              meals: [...currentLog.meals, entry],
+              takenSupplementIds: nextTaken,
+            },
+          },
+        };
+      });
+
+      return baseEntry;
     },
-    [updateTodayLog]
+    [todayKey]
+  );
+
+  const logQuickMeal = useCallback(
+    (
+      label: string,
+      proteinG: number,
+      kcal?: number,
+      slot?: MealSlot
+    ): LoggedMeal | null => {
+      const cleanLabel = label.trim();
+      if (!cleanLabel || !Number.isFinite(proteinG) || proteinG < 0) return null;
+
+      return logMeal({
+        slot: slot ?? inferMealSlotForNow(),
+        title: cleanLabel,
+        proteinGrams: Math.max(0, Math.round(proteinG)),
+        calories:
+          kcal !== undefined && Number.isFinite(kcal)
+            ? Math.max(0, Math.round(kcal))
+            : 0,
+        isQuickLog: true,
+      });
+    },
+    [logMeal]
   );
 
   const removeMeal = useCallback(
     (mealId: string) => {
-      updateTodayLog((log) => ({
-        ...log,
-        meals: log.meals.filter((m) => m.id !== mealId),
-      }));
+      setState((prev) => {
+        const currentLog =
+          prev.logsByDate[todayKey] ?? createEmptyDailyLog(todayKey, true);
+        const removed = currentLog.meals.find((m) => m.id === mealId);
+        if (!removed) return prev;
+
+        const remainingMeals = currentLog.meals.filter((m) => m.id !== mealId);
+        let nextTaken = currentLog.takenSupplementIds;
+        let nextSupplements = prev.supplements;
+
+        // Se esta refeição havia marcado o Whey automaticamente e não resta outro
+        // upgrade de whey no dia, reverte a marcação e o estoque do Whey.
+        if (
+          removed.autoMarkedWhey &&
+          !remainingMeals.some((m) => isAfternoonWheyMeal(m))
+        ) {
+          const wheySup = prev.supplements.find((s) => isWheySupplement(s));
+          if (wheySup && currentLog.takenSupplementIds.includes(wheySup.id)) {
+            nextTaken = currentLog.takenSupplementIds.filter((id) => id !== wheySup.id);
+            nextSupplements = prev.supplements.map((sup) =>
+              sup.id === wheySup.id && sup.stockRemaining !== undefined
+                ? { ...sup, stockRemaining: sup.stockRemaining + 1 }
+                : sup
+            );
+          }
+        }
+
+        return {
+          ...prev,
+          supplements: nextSupplements,
+          logsByDate: {
+            ...prev.logsByDate,
+            [todayKey]: {
+              ...currentLog,
+              meals: remainingMeals,
+              takenSupplementIds: nextTaken,
+            },
+          },
+        };
+      });
     },
-    [updateTodayLog]
+    [todayKey]
   );
 
   // --- Suplementos ---
@@ -455,6 +623,42 @@ export function useNutreStore() {
             [todayKey]: {
               ...currentLog,
               takenSupplementIds: nextTaken,
+            },
+          },
+        };
+      });
+    },
+    [todayKey]
+  );
+
+  const markSupplementsTaken = useCallback(
+    (supplementIds: string[]) => {
+      if (supplementIds.length === 0) return;
+      setState((prev) => {
+        const currentLog =
+          prev.logsByDate[todayKey] ?? createEmptyDailyLog(todayKey, true);
+        const toAdd = supplementIds.filter(
+          (id) => !currentLog.takenSupplementIds.includes(id)
+        );
+        if (toAdd.length === 0) return prev;
+
+        const addSet = new Set(toAdd);
+        const nextSupplements = prev.supplements.map((sup) => {
+          if (!addSet.has(sup.id) || sup.stockRemaining === undefined) return sup;
+          return {
+            ...sup,
+            stockRemaining: Math.max(0, sup.stockRemaining - 1),
+          };
+        });
+
+        return {
+          ...prev,
+          supplements: nextSupplements,
+          logsByDate: {
+            ...prev.logsByDate,
+            [todayKey]: {
+              ...currentLog,
+              takenSupplementIds: [...currentLog.takenSupplementIds, ...toAdd],
             },
           },
         };
@@ -649,11 +853,11 @@ export function useNutreStore() {
       }));
 
       for (const ing of recipe.ingredients) {
+        const normalizedIngName = normalizeShoppingName(ing.name);
         const existingIndex = nextList.findIndex(
           (item) =>
-            !item.checked &&
-            ((item.ingredientId && item.ingredientId === ing.id) ||
-              item.name.trim().toLowerCase() === ing.name.trim().toLowerCase())
+            (item.ingredientId && item.ingredientId === ing.id) ||
+            normalizeShoppingName(item.name) === normalizedIngName
         );
 
         if (existingIndex >= 0) {
@@ -663,13 +867,12 @@ export function useNutreStore() {
           );
           nextList[existingIndex] = {
             ...existing,
+            checked: false,
             ingredientId: existing.ingredientId ?? ing.id,
-            quantityText: mergeQuantityText(
-              existing.quantityText,
-              ing.quantity,
-              ing.unit
-            ),
-            fromRecipes: nextRecipes,
+            quantityText: existing.checked
+              ? formatQuantity(ing.quantity, ing.unit)
+              : mergeQuantityText(existing.quantityText, ing.quantity, ing.unit),
+            fromRecipes: existing.checked ? [recipe.title] : nextRecipes,
           };
         } else {
           nextList.push({
@@ -702,7 +905,7 @@ export function useNutreStore() {
 
         const manualItems = prev.shoppingList.filter((item) => item.manual);
 
-        // Agrupa ingredientes por (ingredientId + unit) para soma exata
+        // Agrupa ingredientes por (ingredientId + unidade normalizada) para soma exata
         const bucketMap = new Map<
           string,
           {
@@ -717,7 +920,7 @@ export function useNutreStore() {
 
         for (const recipe of plannedRecipes) {
           for (const ing of recipe.ingredients) {
-            const unitKey = ing.unit.trim().toLowerCase();
+            const unitKey = normalizeUnitKey(ing.unit);
             const key = `${ing.id}::${unitKey}`;
             const current = bucketMap.get(key);
             if (current) {
@@ -757,8 +960,9 @@ export function useNutreStore() {
               sup.lowStockThreshold !== undefined &&
               sup.stockRemaining <= sup.lowStockThreshold
             ) {
+              const normalizedSupName = normalizeShoppingName(sup.name);
               const alreadyInManual = manualItems.some(
-                (i) => i.name.trim().toLowerCase() === sup.name.trim().toLowerCase()
+                (i) => normalizeShoppingName(i.name) === normalizedSupName
               );
               if (!alreadyInManual) {
                 generatedItems.push({
@@ -799,21 +1003,61 @@ export function useNutreStore() {
   }, []);
 
   const addManualShoppingItem = useCallback(
-    (name: string, quantityText: string, aisle: SupermarketAisle) => {
+    (
+      name: string,
+      quantityText: string,
+      aisle: SupermarketAisle
+    ): AddShoppingItemResult => {
       const cleanName = name.trim();
-      if (!cleanName) return;
-      const newItem: ShoppingItem = {
-        id: createId('shop'),
-        name: cleanName,
-        quantityText: quantityText.trim() || '1 un',
-        aisle,
-        checked: false,
-        manual: true,
-      };
-      setState((prev) => ({
-        ...prev,
-        shoppingList: [newItem, ...prev.shoppingList],
-      }));
+      if (!cleanName) return 'exists';
+
+      const normalizedTarget = normalizeShoppingName(cleanName);
+      const cleanQty = quantityText.trim() || '1 un';
+      const existingNow = shoppingListRef.current.find(
+        (item) => normalizeShoppingName(item.name) === normalizedTarget
+      );
+
+      const outcome: AddShoppingItemResult = !existingNow
+        ? 'added'
+        : existingNow.checked
+          ? 'unchecked'
+          : 'exists';
+
+      setState((prev) => {
+        const matchIndex = prev.shoppingList.findIndex(
+          (item) => normalizeShoppingName(item.name) === normalizedTarget
+        );
+
+        if (matchIndex >= 0) {
+          const existing = prev.shoppingList[matchIndex];
+          if (existing.checked) {
+            const nextList = prev.shoppingList.slice();
+            nextList[matchIndex] = {
+              ...existing,
+              checked: false,
+              quantityText: cleanQty || existing.quantityText,
+            };
+            return { ...prev, shoppingList: nextList };
+          }
+          // Já está ativo na lista: evita linha duplicada
+          return prev;
+        }
+
+        const newItem: ShoppingItem = {
+          id: createId('shop'),
+          name: cleanName,
+          quantityText: cleanQty,
+          aisle,
+          checked: false,
+          manual: true,
+        };
+        return {
+          ...prev,
+          shoppingList: [newItem, ...prev.shoppingList],
+        };
+      });
+
+      return outcome;
     },
     []
   );
@@ -823,6 +1067,18 @@ export function useNutreStore() {
       ...prev,
       shoppingList: prev.shoppingList.filter((item) => item.id !== id),
     }));
+  }, []);
+
+  const restoreShoppingItem = useCallback((item: ShoppingItem) => {
+    setState((prev) => {
+      if (prev.shoppingList.some((existing) => existing.id === item.id)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        shoppingList: [item, ...prev.shoppingList],
+      };
+    });
   }, []);
 
   const clearCheckedShoppingItems = useCallback(() => {
@@ -905,6 +1161,7 @@ export function useNutreStore() {
     proteinTargetGrams,
     proteinConsumedGrams,
     caloriesConsumed,
+    wheyCoveredByMeal,
     supplementStreakDays,
     waterStreakDays,
     recentlyEatenRecipeIds,
@@ -914,8 +1171,10 @@ export function useNutreStore() {
     undoLastWater,
     toggleTrainingDay,
     logMeal,
+    logQuickMeal,
     removeMeal,
     toggleSupplement,
+    markSupplementsTaken,
     addSupplement,
     updateSupplement,
     deleteSupplement,
@@ -933,6 +1192,7 @@ export function useNutreStore() {
     toggleShoppingItem,
     addManualShoppingItem,
     removeShoppingItem,
+    restoreShoppingItem,
     clearCheckedShoppingItems,
     clearAllShoppingItems,
     exportBackupJson,

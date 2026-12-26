@@ -1,4 +1,5 @@
 export type AppTab = 'today' | 'recipes' | 'shopping' | 'supplements' | 'profile';
+export type TabId = AppTab;
 export type MealSlot = 'breakfast' | 'lunch' | 'afternoon' | 'dinner' | 'sos';
 export type Equipment =
   | 'sanduicheira'
@@ -104,6 +105,11 @@ export interface LoggedMeal {
   recipeId?: string;
   proteinSource?: ProteinSource;
   isMomsLunch?: boolean;
+  isQuickLog?: boolean;
+  /** True when this meal already includes the afternoon scoop of whey protein */
+  includesWheySupplement?: boolean;
+  /** True when logging this meal automatically checked off the whey supplement */
+  autoMarkedWhey?: boolean;
 }
 
 export interface WaterEntry {
