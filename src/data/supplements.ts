@@ -1,0 +1,76 @@
+import type { SupplementItem } from '../types';
+
+export const DEFAULT_SUPPLEMENTS: SupplementItem[] = [
+  {
+    id: 'creatina',
+    name: 'Creatina Monohidratada',
+    dose: '5g (1 dosador)',
+    scheduledTime: '10:00',
+    slotLabel: 'Café da manhã',
+    reason:
+      'Uso diário contínuo (efeito acumulativo): manter o horário fixo no café das 10h garante estoques musculares saturados e mistura fácil na vitamina ou café.',
+    stockRemaining: 60,
+    stockUnit: 'doses',
+    lowStockThreshold: 10,
+    enabled: true,
+    color: '#8B5CF6',
+  },
+  {
+    id: 'vitamina-c',
+    name: 'Vitamina C',
+    dose: '500mg (1 cápsula)',
+    scheduledTime: '10:00',
+    slotLabel: 'Café da manhã',
+    reason:
+      'Hidrossolúvel (não depende de gordura): começar o dia com o primeiro copo d\'água apoia a imunidade, ação antioxidante e absorção de ferro.',
+    stockRemaining: 45,
+    stockUnit: 'cápsulas',
+    lowStockThreshold: 7,
+    enabled: true,
+    color: '#F59E0B',
+  },
+  {
+    id: 'vitamina-d',
+    name: 'Vitamina D3',
+    dose: '2000 UI (1 cápsula)',
+    scheduledTime: '14:00',
+    slotLabel: 'Almoço da mãe',
+    reason:
+      'Lipossolúvel — tomar junto com a gordura natural do almoço (carnes, azeite ou ovos) aumenta muito a absorção pelo organismo!',
+    stockRemaining: 60,
+    stockUnit: 'cápsulas',
+    lowStockThreshold: 10,
+    enabled: true,
+    color: '#EAB308',
+  },
+  {
+    id: 'omega-3',
+    name: 'Ômega 3 (EPA/DHA)',
+    dose: '2 cápsulas',
+    scheduledTime: '14:00',
+    slotLabel: 'Almoço da mãe',
+    reason:
+      'Tomar junto com o almoço melhora a absorção dos ácidos graxos e evita o desconforto gástrico e o gosto residual de peixe.',
+    stockRemaining: 60,
+    stockUnit: 'doses',
+    lowStockThreshold: 10,
+    enabled: true,
+    color: '#06B6D4',
+  },
+  {
+    id: 'whey',
+    name: 'Whey Protein',
+    dose: '1 scoop (30g)',
+    scheduledTime: '17:00',
+    slotLabel: 'Lanche da tarde',
+    reason:
+      'Garante +24g de proteína prática sem precisar cozinhar entre o almoço da mãe e o jantar. Use os Upgrades de Whey quando enjoar do shake puro!',
+    proteinBonusGrams: 24,
+    caloriesBonus: 120,
+    stockRemaining: 30,
+    stockUnit: 'scoops',
+    lowStockThreshold: 6,
+    enabled: true,
+    color: '#10B981',
+  },
+];

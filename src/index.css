@@ -1,0 +1,400 @@
+@import "tailwindcss";
+
+:root {
+  /* Dark OLED Ambiental (iPhone 17 Pro) */
+  --bg: #090B0E;
+  --surface: #13171E;
+  --surface-2: #1B212C;
+  --surface-3: #242C3A;
+  --surface-glass: rgba(18, 22, 29, 0.74);
+  --surface-glass-strong: rgba(19, 23, 30, 0.90);
+
+  --text: #F5F7FA;
+  --text-secondary: #A6B0BE;
+  --muted: #7D8898;
+
+  --hairline: rgba(255, 255, 255, 0.075);
+  --specular: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.13);
+
+  /* Semânticos OLED (alta legibilidade sem neon estourado) */
+  --accent: #10D48E;
+  --accent-ink: #042117;
+  --accent-solid: #0FB981;
+  --accent-soft: rgba(16, 212, 142, 0.14);
+
+  --water: #38BDF8;
+  --water-soft: rgba(56, 189, 248, 0.14);
+
+  --amber: #FBBF24;
+  --amber-soft: rgba(251, 191, 36, 0.14);
+
+  --violet: #A78BFA;
+  --violet-soft: rgba(167, 139, 250, 0.14);
+
+  --danger: #FB7185;
+  --danger-soft: rgba(251, 113, 133, 0.14);
+
+  /* Elevação Tonal + Especular */
+  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.055) inset,
+    0 10px 30px -10px rgba(0, 0, 0, 0.55);
+  --shadow-glass: 0 1px 0 0 rgba(255, 255, 255, 0.18) inset,
+    0 -0.5px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 14px 36px -6px rgba(0, 0, 0, 0.65);
+  --shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.45),
+    0 0.5px 0 rgba(255, 255, 255, 0.12) inset;
+  --shadow-sheet: 0 -20px 50px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  /* Warm Alabaster Light (Apple Health / Cal AI) */
+  --bg: #F5F4F0;
+  --surface: #FFFFFF;
+  --surface-2: #ECEAE3;
+  --surface-3: #E2DFD6;
+  --surface-glass: rgba(255, 255, 255, 0.78);
+  --surface-glass-strong: rgba(255, 255, 255, 0.92);
+
+  --text: #111318;
+  --text-secondary: #4E5663;
+  --muted: #6C7482;
+
+  --hairline: rgba(17, 19, 24, 0.075);
+  --specular: rgba(255, 255, 255, 0.95);
+  --border: rgba(17, 19, 24, 0.055);
+  --border-strong: rgba(17, 19, 24, 0.12);
+
+  --accent: #059669;
+  --accent-ink: #FFFFFF;
+  --accent-solid: #059669;
+  --accent-soft: rgba(5, 150, 105, 0.11);
+
+  --water: #0284C7;
+  --water-soft: rgba(2, 132, 199, 0.11);
+
+  --amber: #D97706;
+  --amber-soft: rgba(217, 119, 6, 0.11);
+
+  --violet: #7C3AED;
+  --violet-soft: rgba(124, 58, 237, 0.10);
+
+  --danger: #E11D48;
+  --danger-soft: rgba(225, 29, 72, 0.10);
+
+  --shadow-card: 0 0 0 0.5px rgba(17, 19, 24, 0.035),
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 8px 24px -6px rgba(17, 19, 24, 0.07);
+  --shadow-glass: 0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
+    0 12px 32px -6px rgba(17, 19, 24, 0.14),
+    0 2px 6px rgba(17, 19, 24, 0.05);
+  --shadow-thumb: 0 1px 3px rgba(17, 19, 24, 0.12),
+    0 1px 1px rgba(17, 19, 24, 0.05);
+  --shadow-sheet: 0 -16px 44px rgba(17, 19, 24, 0.16);
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+      "Helvetica Neue", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg);
+    color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+/* ============================================================================
+ * Design System v2.0 — Componentes Apple Health / iOS 26 Liquid Glass
+ * ============================================================================ */
+@layer components {
+  /* Card tonal elevado (sem borda 1px pesada) */
+  .nutre-card {
+    background-color: var(--surface);
+    border-radius: 24px;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Bloco secundário tonal interno (sem borda) */
+  .nutre-card-tonal {
+    background-color: var(--surface-2);
+    border-radius: 16px;
+  }
+
+  /* Container estilo SwiftUI .insetGrouped */
+  .nutre-inset-group {
+    background-color: var(--surface);
+    border-radius: 22px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  /* Linha interna com hairline recuado (16px padrão) */
+  .nutre-inset-row,
+  .nutre-inset-row-icon {
+    position: relative;
+  }
+
+  .nutre-inset-row::after,
+  .nutre-inset-row-icon::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background-color: var(--hairline);
+    transform: scaleY(0.5);
+    transform-origin: bottom;
+    pointer-events: none;
+  }
+
+  /* Hairline alinhado ao texto após ícone/checkbox circular (iOS Reminders & Health) */
+  .nutre-inset-row-icon::after {
+    left: 56px;
+  }
+
+  .nutre-inset-row:last-child::after,
+  .nutre-inset-row-icon:last-child::after {
+    display: none;
+  }
+
+  /* Cabeçalho externo de grupo estilo iOS */
+  .nutre-section-header {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    padding-left: 16px;
+    padding-right: 16px;
+    margin-bottom: 6px;
+  }
+
+  /* Controle segmentado nativo iOS */
+  .nutre-segmented {
+    display: grid;
+    padding: 3px;
+    border-radius: 14px;
+    background-color: var(--surface-2);
+    gap: 2px;
+  }
+
+  .nutre-segmented-btn {
+    min-height: 34px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 180ms ease, color 180ms ease,
+      box-shadow 180ms ease, transform 140ms ease;
+  }
+
+  .nutre-segmented-btn:active {
+    transform: scale(0.97);
+  }
+
+  .nutre-segmented-btn[data-active="true"] {
+    background-color: var(--surface-3);
+    color: var(--text);
+    box-shadow: var(--shadow-thumb);
+  }
+
+  [data-theme="light"] .nutre-segmented-btn[data-active="true"] {
+    background-color: #FFFFFF;
+  }
+
+  /* Cápsula flutuante iOS 26 Liquid Glass (Tab Bar) */
+  .nutre-glass-bar {
+    background-color: var(--surface-glass);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 0.5px solid var(--border-strong);
+    box-shadow: var(--shadow-glass);
+    border-radius: 9999px;
+  }
+
+  /* Pill translúcido sobre arte culinária */
+  .nutre-glass-pill {
+    background-color: rgba(9, 11, 14, 0.48);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 0.5px solid rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+
+  /* Bottom Sheet estilo iOS */
+  .nutre-sheet {
+    background-color: var(--surface);
+    border-top: 0.5px solid var(--specular);
+    border-radius: 32px 32px 0 0;
+    box-shadow: var(--shadow-sheet);
+  }
+}
+
+/* ============================================================================
+ * Utilitários de Tipografia, Safe-Area & Micro-interações
+ * ============================================================================ */
+@layer utilities {
+  /* SF Pro Rounded + tabular-nums para métricas de saúde */
+  .font-rounded {
+    font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
+      system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Safe-area utilities para iPhone 17 Pro (Dynamic Island + Home Indicator) */
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top), 14px);
+  }
+
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 12px);
+  }
+
+  /* Folga confortável para a cápsula flutuante Liquid Glass */
+  .pb-tabbar {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+
+  /* Scrollbar oculta para carrosséis e filtros horizontais */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Micro-interação tátil iOS */
+  .nutre-press {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  }
+
+  .nutre-press:active {
+    transform: scale(0.965);
+  }
+
+  .spring-pop {
+    animation: spring-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .sheet-up {
+    animation: sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .fade-in {
+    animation: fade-in 0.2s ease-out both;
+  }
+
+  .nutre-wave-anim {
+    animation: nutre-wave 5.5s linear infinite;
+  }
+
+  .check-bounce {
+    animation: check-bounce 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* ============================================================================
+ * Keyframes
+ * ============================================================================ */
+@keyframes spring-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sheet-up {
+  0% {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes nutre-wave {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes check-bounce {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spring-pop,
+  .sheet-up,
+  .fade-in,
+  .nutre-wave-anim,
+  .check-bounce {
+    animation: none;
+  }
+}

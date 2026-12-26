@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Nutre — Hidratação, Proteína &amp; Rotina</title>
+    <meta
+      name="description"
+      content="Seu companheiro diário de hidratação, proteína, receitas sem enjoar, mercado e suplementos."
+    />
+
+    <!-- iOS PWA / Tela de Início (iPhone 17 Pro) -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Nutre" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" id="theme-color-meta" content="#090B0E" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('nutre:v1:state');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            var theme = parsed && parsed.profile && parsed.profile.theme;
+            if (theme === 'light' || theme === 'dark') {
+              document.documentElement.dataset.theme = theme;
+              var meta = document.getElementById('theme-color-meta');
+              if (meta) meta.setAttribute('content', theme === 'light' ? '#F5F4F0' : '#090B0E');
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
